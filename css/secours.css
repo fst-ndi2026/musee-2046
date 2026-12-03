@@ -1,0 +1,7 @@
+/* Page de secours, seulement si le moteur de visite ne démarre pas (css/musee.css est alors désactivé, voir js/secours.js). */
+html.degrade body { margin: 0 auto; max-width: 720px; padding: 24px 18px; font: 16px/1.6 "Lexend", system-ui, sans-serif; color: #0c0f13; background: #f4f5f6; }
+html.degrade :is(#gl, .bars, .grain, .skip, .kbd, .fly, .frise, .entry-hint, .prog, .scroller, .no-gl-note, .btn-back, .sr-only, [aria-hidden="true"]) { display: none; }
+html.degrade img { max-width: 100%; height: auto; }
+html.degrade figure { margin: 12px 0; }
+html.degrade .c-court { display: none; }
+html.degrade .cartel { border-top: 1px solid #c9ccd1; padding-block: 16px; }

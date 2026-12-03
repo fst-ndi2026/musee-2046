@@ -18,7 +18,7 @@ Vérifications :
 - commandes cachées : visibles seulement quand elles ont le focus ;
 - contraste mesuré (pixels réels sous le texte) de chaque texte de cartel, sur chaque médium, desktop et mobile ;
 - aucun cartel ne masque l'objet actif de la mécanique (salles 1 à 4), desktop et mobile ;
-- loader Litha : desktop, mobile, mouvement réduit, sans WebGL, puis pannes (image, three.js, moteur) ;
+- page de secours : si le moteur de visite ne se charge pas, le contenu reste lisible et défile ;
 - Casse-site (casse/) : lien de la sortie, balle lancée et élément cassé, classement local, retour au musée.
 """
 import argparse, base64, os, pathlib, re, sys
@@ -30,7 +30,7 @@ OUT = ROOT / 'captures' / 'v3'
 GL_ARGS = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
 DESKTOP = dict(viewport={'width': 1280, 'height': 800})
 MOBILE = dict(viewport={'width': 390, 'height': 844}, device_scale_factor=2, is_mobile=True, has_touch=True)
-OPEN = "window.__musee && __musee.total > 0 && !document.querySelector('.litha-ov')"   # le loader est parti
+OPEN = "window.__musee && __musee.total > 0"
 FRAME = 'new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))'
 SETTLED = 'Math.abs(__musee.dispY - scrollY) < 1 && !__musee.gliding'
 OBJ = ['salle1-journal-pluton', 'salle1-journal-iphone', 'salle1-journal-bitcoin', 'salle1-journal-higgs',
@@ -108,90 +108,17 @@ ACTIVE_JS = r'''
 '''
 
 
-def litha(pw, browser, url, chrome, errors, check, shot):
-    """Quatre cas normaux (zéro erreur console), puis les pannes (les erreurs réseau y sont attendues)."""
-    nogl = pw.chromium.launch(args=['--disable-3d-apis', '--disable-gpu'], **({'executable_path': chrome} if chrome else {}))
-    state = """(() => { const q = (s) => document.querySelector(s); return {
-        open: !!q('.litha-ov'), title: q('.litha-t')?.textContent, num: q('.litha-num')?.textContent,
-        error: !!q('.litha-card.litha-error'), anim: q('.litha-steam path') && getComputedStyle(q('.litha-machine')).animationName,
-        transition: q('.litha-card') && getComputedStyle(q('.litha-card')).transitionDuration }; })()"""
-    # name, browser, context, request to hold back, request to break
-    cases = [('desktop', browser, DESKTOP, True, None), ('mobile', browser, MOBILE, True, None),
-             ('reduit', browser, dict(reduced_motion='reduce', **DESKTOP), True, None), ('sans-webgl', nogl, DESKTOP, True, None),
-             ('panne-image', browser, DESKTOP, False, '**/s2-ligo.webp'), ('panne-three', browser, DESKTOP, False, '**/three.module.min.js'),
-             ('panne-moteur', browser, DESKTOP, False, '**/js/rooms.js')]
-    for name, b, ctx, hold, broken in cases:
-        c = b.new_context(**ctx)
-        p = c.new_page()
-        p.on('pageerror', lambda e, n=name: errors.append(f'[litha {n}] pageerror : {e}'))
-        if not broken:
-            p.on('console', lambda m, n=name: m.type == 'error' and errors.append(f'[litha {n}] console : {m.text}'))
-        held = []
-        if hold:
-            p.route('**/s3-webb.webp', lambda r: held.append(r))
-        if broken:
-            p.route(broken, lambda r: r.abort())
-        p.goto(url, wait_until='commit')
-        if hold:
-            p.wait_for_function("parseInt(document.querySelector('.litha-num')?.textContent) >= 60", timeout=30000)
-            p.wait_for_timeout(700)
-            s = p.evaluate(state)
-            check(f'[litha {name}] le loader attend le vrai chargement (une image retenue)', s['open'] and s['title'].startswith('Le musée prépare') and s['num'] != '100 %', f"{s['num']}")
-            y = p.evaluate('scrollY'); p.mouse.move(200, 300); p.mouse.wheel(0, 600); p.keyboard.press('ArrowDown'); p.wait_for_timeout(500)
-            check(f'[litha {name}] le musée ne défile pas derrière le loader', p.evaluate('scrollY') == y)
-            if name == 'reduit':
-                check('[litha reduit] mouvement réduit : ni animation ni transition', s['anim'] == 'none' and s['transition'] == '0s', f"{s['anim']} / {s['transition']}")
-            shot(p, 'litha', f'{name}-1-chargement')
-            # relevé au moment exact où le café est prêt ; fermeture retardée seulement pour la capture
-            p.evaluate("""() => { const l = __litha.loader, after = l.opts.onDone; window.__delai = l.opts.autoClose; l.opts.autoClose = 8000;
-                l.opts.onDone = () => { after?.(l); window.__pret = [document.querySelector('.litha-t').textContent,
-                    [...document.querySelectorAll('.litha-card button')].filter(b => b.offsetParent).length]; }; }""")
-            held[0].continue_()
-            p.wait_for_function('window.__pret', timeout=30000)
-            p.wait_for_timeout(500)
-            shot(p, 'litha', f'{name}-2-pret')
-            ready, delay = p.evaluate('[window.__pret, window.__delai]')
-            check(f'[litha {name}] « Votre visite est prête », sans bouton, fermeture à 900 ms', ready == ['Votre visite est prête', 0] and delay == 900, f'{ready} {delay}')
-        else:
-            p.wait_for_function("document.querySelector('.litha-card.litha-error')", timeout=30000)
-            p.wait_for_timeout(500)
-            shot(p, 'litha', f'{name}-1-echec')
-        p.wait_for_function("!document.querySelector('.litha-ov')", timeout=30000)
-        p.wait_for_timeout(1200)
-        shot(p, 'litha', f'{name}-3-entree')
-        check(f'[litha {name}] fermeture seule, entrée visible', p.locator('#titre').is_visible())
-        if name == 'panne-moteur':
-            ok = p.evaluate("document.documentElement.classList.contains('degrade') && document.documentElement.scrollHeight > innerHeight * 3")
-            check('[litha panne-moteur] page de secours lisible, qui défile', ok)
-        else:
-            y = p.evaluate('scrollY'); p.mouse.move(200, 300); p.mouse.wheel(0, 300); p.wait_for_timeout(1500)
-            check(f'[litha {name}] le défilement reprend', p.evaluate('scrollY') > y)
-        if name in ('sans-webgl', 'panne-three'):
-            check(f'[litha {name}] version sans WebGL affichée', p.evaluate("!__musee.scene && !document.querySelector('#noGl').hidden"))
-        c.close()
-    nogl.close()
-
-    # un fichier qui ne répond jamais : le garde-fou ouvre le musée, puis le moteur arrive en retard
+def secours(browser, url, errors, check, shot):
+    """Le moteur de visite ne se charge pas (l'erreur réseau est attendue : la console n'est pas relevée)."""
     c = browser.new_context(**DESKTOP)
     p = c.new_page()
-    p.on('pageerror', lambda e: errors.append(f'[litha attente] pageerror : {e}'))
-    held = []
-    p.route('**/three.module.min.js', lambda r: held.append(r))
-    p.goto(url, wait_until='commit')
-    p.wait_for_function("document.querySelector('.litha-card.litha-error')", timeout=40000)
-    p.wait_for_function("!document.querySelector('.litha-ov')", timeout=30000)
+    p.on('pageerror', lambda e: errors.append(f'[secours] pageerror : {e}'))
+    p.route('**/js/rooms.js', lambda r: r.abort())
+    p.goto(url)
+    p.wait_for_function("document.documentElement.classList.contains('degrade')", timeout=30000)
     p.mouse.move(200, 300); p.mouse.wheel(0, 600); p.wait_for_timeout(1200)
-    check('[litha attente] fichier sans réponse : page de secours qui défile', p.evaluate("document.documentElement.classList.contains('degrade') && scrollY > 0"))
-    shot(p, 'litha', 'attente-1-secours')
-    p.evaluate('scrollTo(0, 0)')
-    held[0].continue_()
-    p.wait_for_function(OPEN, timeout=30000)
-    p.wait_for_timeout(2000)
-    check('[litha attente] le moteur arrive en retard : le musée reprend sa forme', p.evaluate("!document.documentElement.classList.contains('degrade')"))
-    shot(p, 'litha', 'attente-2-reprise-entree')
-    p.evaluate('scrollTo(0, __musee.stops[10])'); p.wait_for_timeout(2500)
-    check('[litha attente] après reprise, un objet du milieu s’affiche', bool(p.evaluate('__musee.shown()')), str(p.evaluate('__musee.shown()')))
-    shot(p, 'litha', 'attente-3-reprise-milieu')
+    check('[secours] moteur absent : page simple, lisible, qui défile', p.locator('#titre').count() == 1 and p.evaluate('document.documentElement.scrollHeight > innerHeight * 3 && scrollY > 0'))
+    shot(p, 'secours', '1-page-simple')
     c.close()
 
 
@@ -698,9 +625,9 @@ def run(url, chrome, skip_shots, only=None):
         for prefix, ctx in (('desktop', DESKTOP), ('mobile', MOBILE), ('reduit', dict(reduced_motion='reduce', **DESKTOP))) if want('pli') else ():
             pli_checks(p_for=lambda n, **k: page_for(n, **k), prefix=prefix, ctx=ctx, check=check, shot=shot, go=go, settle=settle, timeline=timeline)
 
-        # ---------------- défi Litha : le loader avant l'entrée ----------------
-        if want('litha'):
-            litha(pw, browser, url, chrome, errors, check, shot)
+        # ---------------- page de secours ----------------
+        if want('secours'):
+            secours(browser, url, errors, check, shot)
         # ---------------- défi Casse-site : de la sortie au jeu, et retour ----------------
         if want('casse'):
             casse(browser, url, errors, check, shot)
@@ -732,6 +659,6 @@ if __name__ == '__main__':
     ap.add_argument('--url', default='http://127.0.0.1:8765/')
     ap.add_argument('--chrome', default=os.environ.get('CHROME_PATH'))
     ap.add_argument('--skip-shots', action='store_true')
-    ap.add_argument('--only', help='molette,vitesse,contraste,clavier,pli,litha,casse')
+    ap.add_argument('--only', help='molette,vitesse,contraste,clavier,pli,secours,casse')
     a = ap.parse_args()
     run(a.url, a.chrome, a.skip_shots, a.only.split(',') if a.only else None)

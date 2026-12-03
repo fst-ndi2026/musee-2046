@@ -3,16 +3,6 @@
 Projet de l'équipe TechNova (FST – Université de Nouakchott) pour la Nuit de l'Info 2026 : une entrée, cinq salles de 2006 à 2046, et une sortie.
 Le visiteur ne fait qu'une chose : **faire défiler** (molette, pavé tactile, doigt). Aucun clic, aucun glisser, aucun bouton à presser (le guide Pli est facultatif).
 
-## Défi Litha
-
-**Où le voir** : à l'ouverture du musée (recharger la page). Une machine à café Litha Espresso remplit le verre au rythme du vrai chargement (police, images des salles, three.js et scène 3D, moteur de visite), annonce « Votre visite est prête », puis se ferme seule sur l'entrée.
-
-- Paquet npm : [`@hamewi/litha-coffee-loader`](https://www.npmjs.com/package/@hamewi/litha-coffee-loader), version 1.0.1, copié dans `vendor/litha/` (licence MIT, aucun CDN, aucune étape de build)
-- Dépôt du paquet : <https://github.com/medleminemoustapha63-tech/nuitInfo>
-- Intégration : `js/litha-boot.js` (suivi du chargement, textes) et `css/litha.css` (habillage)
-
-Si une image ou un module ne se charge pas (ou après 15 s sans aucune avancée), la machine passe en mode erreur et le musée s'ouvre quand même : sans 3D si c'est la scène qui manque, en page simple si c'est le moteur de visite. Mouvement réduit et absence de WebGL sont pris en charge. Cette version du paquet n'a pas de son.
-
 ## Défi Mascotte
 
 **Pli**, le coin corné des archives, revient guider le musée. C'est un petit feuillet de papier au coin replié, coiffé d'un chapeau en papier plié : le coin qu'on cornait dans les livres d'antan pour retrouver sa place, le même que celui d'une page de « La Gazette du Musée ». Il se tient dans un coin de l'écran, parle peu et ne demande jamais rien : la visite se fait toujours au seul défilement.
@@ -99,6 +89,7 @@ Textes : version longue sur grand écran, version courte sur téléphone.
 - `prefers-reduced-motion` : mêmes paliers, sans lissage, sans arrêt doux, sans glissement latéral ni zoom ; les objets changent d'un coup.
 - Contraste des textes de cartel mesuré sur chaque médium (voir `audit-ux-v3.md`).
 - Sans WebGL : fond en dégradé par salle, tout le contenu reste utilisable.
+- Si le moteur de visite ne démarre pas : le contenu s'affiche en page simple.
 
 ## Structure
 
@@ -109,12 +100,12 @@ js/main.js            moteur de défilement : chronologie, paliers, lissage, arr
 js/rooms.js           les cinq mécaniques, chacune fonction de la position de défilement
 js/scene.js           un seul canvas WebGL : ciel en shader, nuage de particules (6 formes), bloom
 js/icons.js           icônes des objets exposés (SVG)
-js/litha-boot.js      ouverture du musée avec le loader Litha
-css/litha.css         habillage du loader et page de secours
+js/secours.js         page de secours si le moteur de visite ne démarre pas
+css/secours.css       mise en page de ce secours
 js/pli-musee.js       Pli, guide du musée : signaux du défilement, règles, réglages, placement
 css/pli-musee.css     Pli dans le musée : petit format, bulle hors du cartel, réglages
 assets/images/        photos d'archive (WebP), illustrations originales (SVG), CREDITS.md
-vendor/               three.js r170 et ses modules de post-traitement ; litha/ (loader 1.0.1) ; pli/ (mascotte 0.11.0)
+vendor/               three.js r170 et ses modules de post-traitement  ; pli/ (mascotte 0.11.0)
 fonts/                Lexend
 casse/                défi Casse-site, construit (servi tel quel)
 casse-src/            sources du jeu (React + Vite), adaptées au musée
@@ -145,7 +136,7 @@ Le script prend les captures, puis vérifie :
 - le clavier, la pause, les annonces `aria-live`, les commandes cachées ;
 - le **contraste mesuré** des textes de chaque cartel (pixels réels sous le texte), desktop et mobile ;
 - qu'aucun cartel ne masque l'objet actif de la mécanique ;
-- le loader Litha (desktop, mobile, mouvement réduit, sans WebGL, pannes) ;
+- la page de secours quand le moteur de visite ne se charge pas ;
 - Pli (desktop, mobile, mouvement réduit) : chacune des 5 situations le fait parler (le délai d'arrêt est raccourci pour le test), ses aides font la chose, Échap le fait taire, le réglage « discret » reste après rechargement, sa bulle ne recouvre jamais le cartel et ne retient pas la molette, le mode Clippy parle à chaque objet ;
 - Casse-site : le lien de la sortie, une balle lancée et un élément cassé, le score gardé sur l'appareil, le retour au musée ;
 - qu'il n'y a aucune erreur dans la console.

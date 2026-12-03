@@ -357,8 +357,8 @@
     pli.mute('15');
   }, true);
 
-  /* --- démarrage : après le loader, une fois le moteur de visite prêt --- */
-  function ready() { return window.__musee && window.__musee.total > 0 && !document.documentElement.classList.contains('litha-attente'); }
+  /* --- démarrage : une fois le moteur de visite prêt --- */
+  function ready() { return window.__musee && window.__musee.total > 0; }
   function start() {
     if (pli || !ready()) return;
     M = window.__musee;
@@ -388,6 +388,5 @@
       get signaux() { return { remontees: ups.length, arme: armed, haut: up, bas: down, dernierGeste: lastInput }; } };
   }
   document.addEventListener('musee:pret', start);
-  new MutationObserver(start).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   start();
 })();
