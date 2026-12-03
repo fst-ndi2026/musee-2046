@@ -1,0 +1,21 @@
+{
+  "name": "ndi2026-casse-site",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Défi Casse-site (Nuit de l'Info 2026) : un casse-briques où les briques sont le site lui-même.",
+  "license": "MIT",
+  "workspaces": [
+    "apps/web",
+    "apps/api"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev -w apps/web",
+    "dev:api": "npm run dev -w apps/api",
+    "build": "npm run build -w apps/web",
+    "test": "npm test -w apps/api && npm test -w apps/web",
+    "lint": "npm run typecheck -w apps/web && npm run typecheck -w apps/api"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

@@ -224,6 +224,7 @@
   function bubbleOpen() { return bubble && !bubble.hidden; }
   function cartelRect() {
     var k = cardKey(), c = k && M.cardEl(k);
+    if (!c && M.room === 6) c = document.querySelector('.exit-actions');   // à la sortie : ne pas couvrir les deux commandes
     return c ? c.getBoundingClientRect() : null;
   }
   function overlap(a, b) {

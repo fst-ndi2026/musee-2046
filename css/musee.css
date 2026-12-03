@@ -240,6 +240,8 @@ html:not(.gl)[data-room="5"] body { --bg-a: #f3f2ee; --bg-b: #ffffff; }
 .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 var(--s5); border-radius: 999px; border: 1.5px solid var(--frost-ink); background: transparent; color: var(--frost-ink); font-weight: 600; font-size: 15px; cursor: pointer; }
 .btn:hover { background: var(--frost-ink); color: var(--frost-bg); }
 .exit.is-on { pointer-events: auto; }
+.exit-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s3); }
+a.btn { text-decoration: none; }
 
 
 /* =====================================================================

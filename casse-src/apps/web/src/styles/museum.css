@@ -1,0 +1,79 @@
+/* Habillage du musée : Lexend et la palette de l'entrée. Le jeu (game.css) ne change pas.
+   Tout dépend encore de .styled : casser la brique « style.css » rend toujours le HTML brut. */
+@font-face {
+  font-family: 'Lexend';
+  src: url('./Lexend-Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+.styled {
+  --bg: #f4f5f6;
+  --ink: #0c0f13;
+  --muted: #4f545b;
+  --card: #ffffff;
+  --line: #cfd3d8;
+  --hazard: #ffb27a;
+  --accent: #b3420d;
+}
+.styled[data-theme='dark'] {
+  --bg: #07090f;
+  --ink: #eef1f6;
+  --muted: #b9c0cc;
+  --card: #141925;
+  --line: #333a48;
+  --accent: #ffb27a;
+  --accent-ink: #0c0f13;
+}
+.styled body,
+.styled .dialog,
+.styled .hud,
+.styled .toast {
+  font-family: 'Lexend', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+.styled .hero h1,
+.styled .section h2 {
+  font-weight: 600;
+}
+.styled .cta,
+.styled .cta:hover:not(:disabled) {
+  border-radius: 999px;
+}
+.styled .museum-back {
+  padding: 0.35rem 0.9rem;
+  border: 1.5px solid var(--ink);
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 0.92rem;
+  text-decoration: none;
+}
+/* le retour reste atteignable même quand les fondations cèdent */
+.museum-back {
+  position: relative;
+  z-index: 45;
+}
+.styled .museum-rooms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.styled .museum-rooms li {
+  display: grid;
+  gap: 0.4rem;
+  justify-items: start;
+}
+.styled .museum-rooms b,
+.styled .museum-rooms span {
+  padding: 0.5rem 0.9rem;
+  border: 1.5px solid var(--ink);
+  border-radius: 10px;
+  background: var(--card);
+}
+.styled .museum-rooms b {
+  background: var(--ink);
+  color: var(--bg);
+  font-variant-numeric: tabular-nums;
+}

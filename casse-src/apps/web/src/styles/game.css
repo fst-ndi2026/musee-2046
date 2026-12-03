@@ -1,0 +1,331 @@
+/* Styles du jeu : toujours actifs, même quand la brique « style.css » est cassée. */
+
+[data-brick]:is(a, span, label) {
+  display: inline-block;
+}
+
+/* ---------- Briques ---------- */
+.brick-broken {
+  position: relative;
+  z-index: 40;
+  pointer-events: none;
+  transition: none !important;
+  will-change: transform;
+}
+
+.brick-cracked {
+  outline: 2px dashed #e11d48 !important;
+  outline-offset: 2px;
+  background-image: linear-gradient(115deg, transparent 46%, rgb(0 0 0 / 0.35) 47% 49%, transparent 50%) !important;
+}
+.brick-cracked[data-cracks='2'] {
+  background-image:
+    linear-gradient(115deg, transparent 46%, rgb(0 0 0 / 0.35) 47% 49%, transparent 50%),
+    linear-gradient(35deg, transparent 60%, rgb(0 0 0 / 0.35) 61% 62%, transparent 63%) !important;
+}
+
+html.demolition [data-brick]:not(.brick-broken) {
+  outline: 1px dashed rgb(225 29 72 / 0.5);
+  outline-offset: 3px;
+}
+html.demolition {
+  cursor: crosshair;
+}
+@media (pointer: coarse) {
+  html.demolition {
+    touch-action: none;
+    overscroll-behavior: none;
+  }
+}
+.touch-only {
+  display: none;
+}
+@media (pointer: coarse) {
+  .touch-only {
+    display: inline-block;
+  }
+}
+
+/* ---------- Conséquences ---------- */
+html.font-broken body,
+html.font-broken body * {
+  font-family: 'Comic Sans MS', 'Comic Neue', 'Chalkboard SE', 'Marker Felt', cursive !important;
+}
+html.chaos #site {
+  filter: hue-rotate(var(--chaos, 180deg)) saturate(1.7) contrast(1.1);
+}
+
+/* ---------- Terrain ---------- */
+.playfield {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  /* Au-dessus du tableau de bord : la balle reste visible quand elle vient casser le score ou les vies. */
+  z-index: 72;
+}
+
+/* En partie, le site descend sous le tableau de bord pour que rien ne soit caché.
+   --hud-h est mesuré en direct (le tableau peut passer sur deux lignes sur mobile). */
+html.demolition body {
+  padding-top: var(--hud-h, 56px);
+}
+
+/* Caché vers le haut (et non sur le côté) : un décalage horizontal déborderait en arabe (RTL). */
+.skip {
+  position: absolute;
+  inset-inline-start: 0.5rem;
+  top: -100px;
+  z-index: 90;
+  padding: 0.5rem 1rem;
+  background: #0f172a;
+  color: #fff;
+}
+.skip:focus {
+  top: 0.5rem;
+}
+
+/* ---------- Tableau de bord ---------- */
+.hud {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 70;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem 0.9rem;
+  padding: 0.4rem 0.75rem;
+  background: #0f172a;
+  color: #e2e8f0;
+  font: 600 14px/1.3 system-ui, sans-serif;
+  border-bottom: 3px solid #facc15;
+  font-variant-numeric: tabular-nums;
+}
+.hud b {
+  color: #fde047;
+}
+.hud-power {
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  background: #facc15;
+  color: #0f172a;
+}
+.hud-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+.hud button,
+.dialog button {
+  font: inherit;
+  font-weight: 700;
+  padding: 0.3rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid #475569;
+  background: #1e293b;
+  color: #fff;
+  cursor: pointer;
+}
+.hud button:hover:not(:disabled) {
+  background: #e11d48;
+  border-color: #e11d48;
+}
+.hud button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ---------- Messages ---------- */
+.toast {
+  position: fixed;
+  bottom: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 75;
+  max-width: min(560px, 90vw);
+  margin: 0;
+  padding: 0.6rem 1rem;
+  border-radius: 10px;
+  background: #0f172a;
+  color: #fff;
+  font: 500 15px/1.4 system-ui, sans-serif;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+.toast[data-visible='true'] {
+  opacity: 1;
+}
+
+/* ---------- Le 404 final ---------- */
+.void {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.4rem;
+  text-align: center;
+  pointer-events: none;
+  background: repeating-linear-gradient(-45deg, rgb(250 204 21 / 0.12) 0 22px, transparent 22px 44px);
+  font-family: system-ui, sans-serif;
+}
+.void-digits span {
+  padding: 0 0.08em;
+  font-size: clamp(5rem, 22vw, 13rem);
+  font-weight: 900;
+  line-height: 1;
+  color: #e11d48;
+  text-shadow: 0 6px 0 #0f172a;
+}
+.void-title {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: #0f172a;
+  background: #facc15;
+  padding: 0.2rem 0.8rem;
+}
+.void-hint {
+  margin: 0;
+  color: #0f172a;
+  background: #fff;
+  padding: 0.15rem 0.6rem;
+}
+
+/* ---------- Fenêtre de résultat ---------- */
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  background: rgb(15 23 42 / 0.6);
+  cursor: default;
+}
+.dialog {
+  width: min(460px, 92vw);
+  padding: 1.5rem;
+  border-radius: 16px;
+  background: #fff;
+  color: #0f172a;
+  font: 16px/1.5 system-ui, sans-serif;
+  box-shadow: 0 20px 60px rgb(0 0 0 / 0.35);
+}
+.dialog h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1.5rem;
+}
+.dialog-stats {
+  margin: 0 0 1rem;
+  color: #475569;
+}
+.dialog-form label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 0.3rem;
+}
+.dialog-row {
+  display: flex;
+  gap: 0.5rem;
+}
+.dialog-row input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  padding: 0.45rem 0.7rem;
+  border: 2px solid #475569;
+  border-radius: 8px;
+}
+.dialog button {
+  background: #e11d48;
+  border-color: #e11d48;
+}
+.dialog button.secondary {
+  background: #fff;
+  color: #0f172a;
+  border-color: #0f172a;
+}
+.dialog-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+.dialog-error {
+  color: #b91c1c;
+  font-weight: 600;
+}
+
+:focus-visible {
+  outline: 3px solid #2563eb !important;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    transition: none;
+  }
+}
+
+/* ---------- Recherche (CSS Custom Highlight API) ---------- */
+::highlight(search) {
+  background-color: #fde047;
+  color: #141210;
+}
+::highlight(search-current) {
+  background-color: #f97316;
+  color: #ffffff;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- Fondations cassées : le site penche et tout s'affaisse ---------- */
+html.collapse #site {
+  transform: rotate(-1.5deg);
+  transform-origin: 50% 100%;
+  transition: transform 1.2s cubic-bezier(0.3, 1.6, 0.6, 1);
+}
+html.collapse #site [data-brick]:not(.brick-broken) {
+  animation:
+    cs-sink 30s ease-in forwards,
+    cs-sway 2.4s ease-in-out infinite alternate;
+}
+html.collapse #site [data-brick]:not(.brick-broken):nth-of-type(2n) {
+  animation-duration: 24s, 1.9s;
+  animation-direction: normal, alternate-reverse;
+}
+@keyframes cs-sink {
+  to {
+    translate: 0 70px;
+  }
+}
+@keyframes cs-sway {
+  from {
+    rotate: -2.5deg;
+  }
+  to {
+    rotate: 2.5deg;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.collapse #site {
+    transition: none;
+  }
+  html.collapse #site [data-brick]:not(.brick-broken) {
+    animation: none;
+    translate: 0 12px;
+  }
+}

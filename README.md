@@ -30,6 +30,25 @@ Si une image ou un module ne se charge pas (ou après 15 s sans aucune avancée)
 | 5. Accessibilité | Pli est un bouton (Tab, Entrée, raccourci Alt+Maj+B) ; ses messages passent par une région `aria-live` polie, sans voler le focus ; mouvement réduit : il se place sans marcher et sans animation ; il change de coin selon le cartel affiché et sa bulle monte dans la place libre : il ne cache jamais un cartel. |
 | 6. Discret, jamais bloquant | Au plus 3 conseils spontanés par visite (1 en mode discret, 0 en silencieux), chacun une seule fois ; aucune action obligatoire ; la molette sur sa bulle fait toujours défiler le musée. Un conseil sur un objet se replie quand l'objet change. |
 
+## Défi Casse-site
+
+**Où le voir** : à la sortie du musée, « Casser le musée » (ou directement `/casse/`). Un casse-briques où les briques sont les vrais éléments de la page, dont les titres et les années des cinq salles. « ← Retour au musée », en haut, ne se casse pas.
+
+- Jeu créé par **Mohamed Cheriv** (coéquipier, GitHub `mohamedElvadhel`), licence MIT.
+- Dépôt d'origine : <https://github.com/mohamedElvadhel/ndi2026-casse-site> · version seule en ligne : <https://ndi2026-casse-site.vercel.app>
+- `casse-src/` : copie de ses sources avec les adaptations au musée ; `casse/` : le résultat construit, versionné pour que le musée reste un site statique sans étape de build.
+
+Adaptations : base `/casse/` ; classement gardé sur l'appareil (`localStorage`, aucun appel à `/api`) ; Lexend et palette de l'entrée ; lien de retour ; section « Les salles du musée ».
+
+Pour reconstruire :
+
+```sh
+cd casse-src
+npm ci && npm test && npm run build
+cd ..
+rm -rf casse && cp -r casse-src/apps/web/dist casse && cp casse-src/LICENSE casse/
+```
+
 ## Lancer
 
 Il faut un petit serveur local (les modules JavaScript ne se chargent pas en `file://`) :
@@ -38,7 +57,7 @@ Il faut un petit serveur local (les modules JavaScript ne se chargent pas en `fi
 python tools/serve.py          # ou : python -m http.server 8765
 ```
 
-puis ouvrir <http://localhost:8765/>. Aucune installation, aucune étape de build.
+puis ouvrir <http://localhost:8765/>. Aucune installation, aucune étape de build pour visiter (`casse/` est déjà construit).
 
 Accès direct : `#salle-1` à `#salle-5`, `#sortie`.
 
@@ -53,7 +72,7 @@ Accès direct : `#salle-1` à `#salle-5`, `#sortie`.
 | Salle 3 · 2020 → 2026 | Grille et collisions ; les cartels sont des **pages d'encyclopédie dans un navigateur** (« musee.wiki », domaine fictif). « Vous êtes ici » arrive comme une **notification de téléphone**, puis l'ambiance passe de l'ambre à une aube froide. |
 | Salle 4 · 2027 → 2036 | Une branche pousse et fleurit sur chaque objet ; les cartels sont des **affichages de lunettes de réalité augmentée**. |
 | Salle 5 · 2037 → 2046 | Les souvenirs arrivent du fond et s'effacent ; les cartels sont des **fragments de mémoire** au bord brisé. 2038 et 2041 restent lisibles, 2043 est très abîmé, 2046 presque illisible. |
-| Sortie | Retour au clair de l'entrée. Seul bouton du parcours : « Revenir à l'entrée ». |
+| Sortie | Retour au clair de l'entrée. Seules commandes visibles du parcours : « Revenir à l'entrée » et le lien « Casser le musée ». |
 
 Tous les médias sont fictifs et marqués « reconstitution » ; aucun vrai journal, aucune vraie chaîne ni encyclopédie n'est imité.
 
@@ -97,6 +116,8 @@ css/pli-musee.css     Pli dans le musée : petit format, bulle hors du cartel, r
 assets/images/        photos d'archive (WebP), illustrations originales (SVG), CREDITS.md
 vendor/               three.js r170 et ses modules de post-traitement ; litha/ (loader 1.0.1) ; pli/ (mascotte 0.11.0)
 fonts/                Lexend
+casse/                défi Casse-site, construit (servi tel quel)
+casse-src/            sources du jeu (React + Vite), adaptées au musée
 tools/captures.py     captures d'écran et vérifications (Playwright)
 tools/serve.py        serveur local (file d'attente plus longue que http.server)
 tools/images.py       préparation des photos (recadrage, palette de la salle, WebP)
@@ -126,6 +147,7 @@ Le script prend les captures, puis vérifie :
 - qu'aucun cartel ne masque l'objet actif de la mécanique ;
 - le loader Litha (desktop, mobile, mouvement réduit, sans WebGL, pannes) ;
 - Pli (desktop, mobile, mouvement réduit) : chacune des 5 situations le fait parler (le délai d'arrêt est raccourci pour le test), ses aides font la chose, Échap le fait taire, le réglage « discret » reste après rechargement, sa bulle ne recouvre jamais le cartel et ne retient pas la molette, le mode Clippy parle à chaque objet ;
+- Casse-site : le lien de la sortie, une balle lancée et un élément cassé, le score gardé sur l'appareil, le retour au musée ;
 - qu'il n'y a aucune erreur dans la console.
 
 Pour refaire les photos : `python tools/images.py --src <dossier des originaux>` (les originaux, téléchargés depuis les pages Commons listées dans les crédits, ne sont pas versionnés).

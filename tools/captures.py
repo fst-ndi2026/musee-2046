@@ -18,7 +18,8 @@ Vérifications :
 - commandes cachées : visibles seulement quand elles ont le focus ;
 - contraste mesuré (pixels réels sous le texte) de chaque texte de cartel, sur chaque médium, desktop et mobile ;
 - aucun cartel ne masque l'objet actif de la mécanique (salles 1 à 4), desktop et mobile ;
-- loader Litha : desktop, mobile, mouvement réduit, sans WebGL, puis pannes (image, three.js, moteur).
+- loader Litha : desktop, mobile, mouvement réduit, sans WebGL, puis pannes (image, three.js, moteur) ;
+- Casse-site (casse/) : lien de la sortie, balle lancée et élément cassé, classement local, retour au musée.
 """
 import argparse, base64, os, pathlib, re, sys
 from playwright.sync_api import sync_playwright
@@ -194,6 +195,80 @@ def litha(pw, browser, url, chrome, errors, check, shot):
     c.close()
 
 
+# ---------------- défi Casse-site ----------------
+def casse(browser, url, errors, check, shot):
+    for prefix, ctx in (('desktop', DESKTOP), ('mobile', MOBILE)):
+        T = f'[casse {prefix}]'
+        c = browser.new_context(**ctx)
+        p = c.new_page()
+        bad, api = [], []
+        p.on('console', lambda m: m.type == 'error' and errors.append(f'{T} console : {m.text}'))
+        p.on('pageerror', lambda e: errors.append(f'{T} pageerror : {e}'))
+        p.on('response', lambda r: r.status >= 400 and bad.append(f'{r.status} {r.url}'))
+        p.on('request', lambda r: '/api/' in r.url and api.append(r.url))
+
+        # de la sortie du musée au jeu
+        p.goto(url + '#sortie')
+        p.wait_for_function(OPEN, timeout=30000)
+        p.wait_for_function("+getComputedStyle(document.querySelector('#sortie')).opacity > 0.95", timeout=30000)
+        p.wait_for_timeout(1500)
+        link = p.locator('#sortie a.btn-casse')
+        shot(p, 'casse', f'{prefix}-1-sortie')
+        free = link.evaluate("a => { const r = a.getBoundingClientRect(); return a.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }")
+        check(f'{T} sortie : « Casser le musée » visible et non couvert', link.is_visible() and free)
+        over = p.evaluate("""(() => { const a = document.querySelector('.exit-actions').getBoundingClientRect(); let n = 0;
+          for (const e of document.querySelectorAll('.pli-bubble:not([hidden]) .pli-sheet, .pli-bubble:not([hidden]) .pli-sheet-hat, .pli-launcher svg')) {
+            const b = e.getBoundingClientRect();
+            n += Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)); }
+          return Math.round(n); })()""")
+        check(f'{T} sortie : Pli ne couvre pas les deux commandes', over == 0, f'{over} px²')
+        link.click()
+        p.wait_for_url('**/casse/')
+        p.wait_for_selector('.board-local')
+        p.evaluate('document.fonts.ready')
+        p.wait_for_function(r"/^\d+$/.test(document.querySelector('.stats b').textContent)", timeout=15000)
+        shot(p, 'casse', f'{prefix}-2-jeu')
+        check(f'{T} le classement est annoncé comme local', 'Classement local' in p.inner_text('.board-local'))
+        check(f'{T} police Lexend chargée', p.evaluate("document.fonts.check('16px Lexend') && [...document.fonts].some(f => f.family.includes('Lexend') && f.status === 'loaded')"))
+        check(f'{T} pas de débordement horizontal', p.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+        check(f'{T} le retour au musée n’est pas une brique', p.evaluate("!document.querySelector('.museum-back').closest('[data-brick]')"))
+
+        # une balle lancée, un élément cassé
+        p.locator('.hero .cta').click()
+        p.wait_for_function("document.documentElement.dataset.phase === 'ready'")
+        p.keyboard.press('Space')
+        p.wait_for_function("document.documentElement.dataset.phase === 'playing'", timeout=5000)
+        p.wait_for_function("document.querySelector('.brick-broken')", timeout=60000)
+        shot(p, 'casse', f'{prefix}-3-casse')
+        check(f'{T} balle lancée, élément cassé', True, p.evaluate("document.querySelector('.brick-broken').dataset.label"))
+
+        # fin de partie : le score reste sur l'appareil (la raquette est tenue à l'écart de la balle)
+        if prefix == 'desktop':
+            for _ in range(240):
+                phase = p.evaluate('document.documentElement.dataset.phase')
+                if phase in ('lost', 'won'):
+                    break
+                if phase == 'ready':
+                    p.keyboard.press('Space')
+                p.mouse.move(2, 400)
+                p.wait_for_timeout(500)
+            p.wait_for_selector('#result-pseudo', timeout=5000)
+            p.fill('#result-pseudo', 'Visiteur')
+            p.keyboard.press('Enter')
+            p.wait_for_selector('.board li', state='attached', timeout=5000)
+            p.reload()
+            p.wait_for_selector('.board li')
+            check(f'{T} score gardé après rechargement', 'Visiteur' in p.inner_text('.board'))
+
+        # retour au musée
+        p.reload()
+        p.locator('.museum-back').click()
+        p.wait_for_function(OPEN, timeout=30000)
+        check(f'{T} retour au musée', '/casse' not in p.url, p.url)
+        check(f'{T} aucune réponse en erreur, aucun appel à /api', not bad and not api, '; '.join(bad + api))
+        c.close()
+
+
 # ---------------- défi Mascotte ----------------
 PLI_READY = 'window.__pli && document.querySelector(".pli-root")'
 BUBBLE = "(() => { const b = document.querySelector('.pli-bubble'); return b && !b.hidden ? b.innerText.replace(/\\s+/g, ' ') : ''; })()"
@@ -254,7 +329,11 @@ def pli_checks(p_for, prefix, ctx, check, shot, go, settle, timeline):
     wait_bubble('Test de défilement')
     box = p.locator('.pli-bubble .pli-text').bounding_box()
     y0 = p.evaluate('scrollY')
-    p.mouse.move(box['x'] + 20, box['y'] + 8); p.mouse.wheel(0, 300); p.wait_for_timeout(700)
+    p.mouse.move(box['x'] + 20, box['y'] + 8); p.mouse.wheel(0, 300)
+    try:   # sans GPU, la page peut mettre plus d'une seconde à réagir
+        p.wait_for_function(f'scrollY > {y0}', timeout=8000)
+    except Exception:
+        pass
     check(f'{T} la molette sur la bulle fait défiler le musée (aucun blocage)', p.evaluate('scrollY') > y0)
 
     # Échap le fait taire
@@ -622,6 +701,9 @@ def run(url, chrome, skip_shots, only=None):
         # ---------------- défi Litha : le loader avant l'entrée ----------------
         if want('litha'):
             litha(pw, browser, url, chrome, errors, check, shot)
+        # ---------------- défi Casse-site : de la sortie au jeu, et retour ----------------
+        if want('casse'):
+            casse(browser, url, errors, check, shot)
         browser.close()
 
         # ---------------- without WebGL ----------------
@@ -650,6 +732,6 @@ if __name__ == '__main__':
     ap.add_argument('--url', default='http://127.0.0.1:8765/')
     ap.add_argument('--chrome', default=os.environ.get('CHROME_PATH'))
     ap.add_argument('--skip-shots', action='store_true')
-    ap.add_argument('--only', help='molette,vitesse,contraste,clavier,pli,litha')
+    ap.add_argument('--only', help='molette,vitesse,contraste,clavier,pli,litha,casse')
     a = ap.parse_args()
     run(a.url, a.chrome, a.skip_shots, a.only.split(',') if a.only else None)
