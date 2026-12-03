@@ -1,7 +1,7 @@
 # Le musée des réussites de l'Humanité · 2006 → 2046
 
 Projet de l'équipe TechNova (FST – Université de Nouakchott) pour la Nuit de l'Info 2026 : une entrée, cinq salles de 2006 à 2046, et une sortie.
-Le visiteur ne fait qu'une chose : **faire défiler** (molette, pavé tactile, doigt). Aucun clic, aucun glisser, aucun bouton à presser.
+Le visiteur ne fait qu'une chose : **faire défiler** (molette, pavé tactile, doigt). Aucun clic, aucun glisser, aucun bouton à presser (le guide Pli est facultatif).
 
 ## Défi Litha
 
@@ -12,6 +12,23 @@ Le visiteur ne fait qu'une chose : **faire défiler** (molette, pavé tactile, d
 - Intégration : `js/litha-boot.js` (suivi du chargement, textes) et `css/litha.css` (habillage)
 
 Si une image ou un module ne se charge pas (ou après 15 s d'attente), la machine passe en mode erreur et le musée s'ouvre quand même : sans 3D si c'est la scène qui manque, en page simple si c'est le moteur de visite. Mouvement réduit et absence de WebGL sont pris en charge. Cette version du paquet n'a pas de son.
+
+## Défi Mascotte
+
+**Pli**, le coin corné des archives, revient guider le musée. C'est un petit feuillet de papier au coin replié, coiffé d'un chapeau en papier plié : le coin qu'on cornait dans les livres d'antan pour retrouver sa place, le même que celui d'une page de « La Gazette du Musée ». Il se tient dans un coin de l'écran, parle peu et ne demande jamais rien : la visite se fait toujours au seul défilement.
+
+- Mascotte créée par **abdellahi** (coéquipier, dépôt GitHub `abdellahi123k-gif/practice-nuitinfo`), licence MIT.
+- Fichier source : `mascotte-pli/pli.js` v0.11.0 (démo autonome : `mascotte-pli/pli-demo-autonome.html`), copié dans `vendor/pli/pli.js`. Un seul ajout, marqué `[musée]` : `setHome()`, pour que la page choisisse le coin libre où Pli se tient.
+- Branchement sur le modèle de `src/repetition/pli.ts` du même auteur (une seule instance, un contexte par écran, une règle par moment difficile) : `js/pli-musee.js` et `css/pli-musee.css`.
+
+| Exigence du défi | Où la voir |
+|---|---|
+| 1. Mascotte originale, cohérente avec le musée et le sujet | Le coin de page corné, comme celui des coupures de journal de la salle 1 ; il se présente une seule fois à la première visite. |
+| 2. Réactive au contexte (5 situations réelles) | **Arrêt de 20 s sur un cartel** sans défiler → une explication ciblée de l'objet (une par objet). **Remontées répétées** (3 en 90 s) → « Vous êtes en salle 2 sur 5, objet 1 sur 4 ». **Arrivée en salle 5** → pourquoi les souvenirs sont flous. **Défilement très rapide** → « l'arrêt doux vous pose sur chaque objet ». **Sortie** → résumé du parcours (objets vus sur 21, durée, salle manquée). |
+| 3. Aide réellement utile | « Début de la salle 2 » (passe par l'ancre `#salle-2`), « Objet suivant », « Lire le texte complet » sur téléphone (le cartel affiche alors la version longue), « Lire sans le flou » en salle 5. Au clic sur Pli : « Où en suis-je ? », « Revenir au début de la salle », « Lire ce cartel en entier ». |
+| 4. Contrôle | **Échap** fait taire Pli 15 minutes quand il a parlé de lui-même ; « Chut » (15 min, la session, ou jusqu'au rappel) ; la croix referme la bulle. Clic sur Pli → « Régler Pli : discret ↔ bavard » : un **curseur à trois crans** (silencieux, discret, normal), gardé dans `localStorage` ; « Petit format » pour le réduire ; **mode Clippy** volontairement insistant (il parle à chaque objet), pour comparer. |
+| 5. Accessibilité | Pli est un bouton (Tab, Entrée, raccourci Alt+Maj+B) ; ses messages passent par une région `aria-live` polie, sans voler le focus ; mouvement réduit : il se place sans marcher et sans animation ; il change de coin selon le cartel affiché et sa bulle monte dans la place libre : il ne cache jamais un cartel. |
+| 6. Discret, jamais bloquant | Au plus 3 conseils spontanés par visite (1 en mode discret, 0 en silencieux), chacun une seule fois ; aucune action obligatoire ; la molette sur sa bulle fait toujours défiler le musée. Un conseil sur un objet se replie quand l'objet change. |
 
 ## Lancer
 
@@ -75,8 +92,10 @@ js/scene.js           un seul canvas WebGL : ciel en shader, nuage de particules
 js/icons.js           icônes des objets exposés (SVG)
 js/litha-boot.js      ouverture du musée avec le loader Litha
 css/litha.css         habillage du loader et page de secours
+js/pli-musee.js       Pli, guide du musée : signaux du défilement, règles, réglages, placement
+css/pli-musee.css     Pli dans le musée : petit format, bulle hors du cartel, réglages
 assets/images/        photos d'archive (WebP), illustrations originales (SVG), CREDITS.md
-vendor/               three.js r170 et ses modules de post-traitement ; litha/ (loader 1.0.1)
+vendor/               three.js r170 et ses modules de post-traitement ; litha/ (loader 1.0.1) ; pli/ (mascotte 0.11.0)
 fonts/                Lexend
 tools/captures.py     captures d'écran et vérifications (Playwright)
 tools/serve.py        serveur local (file d'attente plus longue que http.server)
@@ -106,6 +125,7 @@ Le script prend les captures, puis vérifie :
 - le **contraste mesuré** des textes de chaque cartel (pixels réels sous le texte), desktop et mobile ;
 - qu'aucun cartel ne masque l'objet actif de la mécanique ;
 - le loader Litha (desktop, mobile, mouvement réduit, sans WebGL, pannes) ;
+- Pli (desktop, mobile, mouvement réduit) : chacune des 5 situations le fait parler (le délai d'arrêt est raccourci pour le test), ses aides font la chose, Échap le fait taire, le réglage « discret » reste après rechargement, sa bulle ne recouvre jamais le cartel et ne retient pas la molette, le mode Clippy parle à chaque objet ;
 - qu'il n'y a aucune erreur dans la console.
 
 Pour refaire les photos : `python tools/images.py --src <dossier des originaux>` (les originaux, téléchargés depuis les pages Commons listées dans les crédits, ne sont pas versionnés).

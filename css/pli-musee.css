@@ -1,0 +1,35 @@
+/* Défi Mascotte : Pli dans le musée (les styles de Pli lui-même sont injectés par vendor/pli/pli.js) */
+
+/* Petit format : Pli réduit de moitié, posé dans son coin (sur mobile, il tient sous les cartels) */
+html .pli-root[data-mini] .pli-launcher { transform: translateY(var(--pli-lift)) scale(.5); transform-origin: 100% 100%; }
+html .pli-root[data-mini][data-side="gauche"] .pli-launcher { transform-origin: 0 100%; }
+
+/* La bulle quitte le cartel : elle monte dans la plus grande place libre */
+html .pli-root[data-bulle] .pli-bubble:not([data-free]) { bottom: var(--mp-bas); }
+/* Trop peu de place : feuille compacte, le texte et son action (Pli se referme d'un toucher sur lui, ou Échap) */
+html .pli-root[data-serre] .pli-bubble:not([data-free]) .pli-foot,
+html .pli-root[data-serre] .pli-bubble:not([data-free]) .pli-why,
+html .pli-root[data-serre] .pli-bubble:not([data-free]) .pli-head,
+html .pli-root[data-serre] .pli-bubble:not([data-free]) .pli-sheet-hat { display: none; }
+html .pli-root[data-serre] .pli-bubble:not([data-free]) .pli-paper { max-height: var(--mp-max, none); overflow-y: auto; }
+
+/* Réglages : le curseur « discret ↔ bavard » */
+.mp-reglages { display: grid; gap: 10px; font-size: 15px; line-height: 1.35; }
+.mp-lab { font-weight: 700; }
+.mp-range { display: flex; align-items: center; gap: 10px; }
+.mp-range span { font-size: 13px; }
+.mp-range input { flex: 1; min-height: 40px; accent-color: #1F5F5B; }
+.mp-out { margin: 0; min-height: 2.7em; }
+.mp-check { display: flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; }
+.mp-check input { width: 20px; height: 20px; margin: 0; accent-color: #1F5F5B; }
+.mp-chut { min-height: 40px; padding: 6px 12px; border: 1.5px solid currentColor; border-radius: 6px; background: transparent; color: inherit; font: inherit; cursor: pointer; justify-self: start; }
+.mp-reglages :focus-visible { outline: 3px solid #1F5F5B; outline-offset: 2px; }
+
+/* Aide utile : le texte complet du cartel (sur mobile, le cartel montre d'habitude un résumé) */
+.cartel.musee-long .c-long { display: block; }
+.cartel.musee-long .c-court { display: none; }
+@media (max-width: 760px) { .cartel.musee-long .c-fig { display: none; } }
+
+/* Salle 5 : lire les souvenirs sans le flou (à la demande, depuis Pli) */
+html.musee-net .r5 .cartel { --d: 0 !important; }
+html .pli-root[data-serre] .pli-bubble:not([data-free]) .pli-sheet { padding-top: 24px; }

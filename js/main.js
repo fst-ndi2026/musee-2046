@@ -394,6 +394,7 @@ function apply(st, yNow) {
     root.dataset.room = room;
     root.dataset.theme = room === 0 || room === 6 ? 'frost' : room === 5 ? 'light' : 'night';
     cur.room = room;
+    signal('salle');
   }
   root.style.setProperty('--bars', (reduce ? (L[2].v >= 0.5 ? 1 : 0) : L[2].v).toFixed(3));
   root.style.setProperty('--grain', (L[5].v * (0.08 + decay * 0.3) + (st.t === 'out' ? 0.1 * (1 - st.q) : 0)).toFixed(3));
@@ -410,7 +411,7 @@ function apply(st, yNow) {
     seen.add(card);
     if (cur.card !== null || scrollY > 0) live.textContent = cartelText(r, i);
   }
-  if (card) cur.card = card;
+  if (card && card !== cur.card) { cur.card = card; signal('cartel'); }
 
   // --- progress mini-frise: year, room, object
   const yr = yearAt(yNow);
@@ -433,6 +434,11 @@ function apply(st, yNow) {
     if (st.to === 5) sceneSt.decay = 0.15 * smooth(0.5, 1, st.q);
   } else { sceneSt.from = sceneSt.to = 5; sceneSt.oxA = sceneSt.oxB = -0.06; sceneSt.pal = st.t === 'out' ? 5 + smooth(0.2, 0.8, st.q) : 6; sceneSt.decay = st.t === 'out' ? lerp(decay || 0.9, 1, st.q) : 1; }
   if (reduce) { sceneSt.warp = 0; sceneSt.pal = Math.round(sceneSt.pal); sceneSt.k = Math.round(sceneSt.k); sceneSt.oxA = sceneSt.oxB = 0; }
+}
+
+/* what the guide (js/pli-musee.js) listens to: the room or the cartel on show has changed */
+function signal(kind) {
+  document.dispatchEvent(new CustomEvent('musee:etat', { detail: { kind, room: cur.room, card: cur.card } }));
 }
 
 let appliedY = -1;
@@ -463,6 +469,9 @@ function frame(now) {
 layout();
 const start = { '#salle-1': 1, '#salle-2': 2, '#salle-3': 3, '#salle-4': 4, '#salle-5': 5, '#sortie': 6 }[location.hash];
 if (start) scrollTo(0, goStops[start]);
+// the room anchors (#salle-1 … #sortie) also work once the visit has started
+const anchorRoom = (h) => ({ '#entree': 0, '#salle-1': 1, '#salle-2': 2, '#salle-3': 3, '#salle-4': 4, '#salle-5': 5, '#sortie': 6 })[h];
+addEventListener('hashchange', () => { const r = anchorRoom(location.hash); if (r !== undefined) go(r); });
 dispY = scrollY; prevY = scrollY;
 apply(stateAt(dispY), dispY);
 scene?.render({ ...sceneSt, orb, time });   // shaders compiled before the visitor comes in
@@ -476,6 +485,10 @@ window.__musee = {
   get rests() { return rests; }, get gliding() { return !!anim || (!settled && !reduce); }, get dispY() { return dispY; },
   get magnet() { return magnetOn; }, set magnet(v) { magnetOn = !!v; },
   stateAt, seen, scene: !!scene, cards: cards.map((c) => c.length), inRest,
+  // for the guide: where the visitor is, and the same moves as the keyboard controls
+  get room() { return cur.room; }, get card() { return cur.card; }, get reduce() { return reduce; }, get mobile() { return mobile; },
+  cardEl(key) { const [r, i] = String(key).split('-').map(Number); return cards[r]?.[i] ?? null; },
+  go, step,
   applyNow() { dispY = scrollY; apply(stateAt(dispY), dispY); appliedY = dispY; },
   // which cartel is really on screen right now (its room and itself fully opaque)
   shown() {
@@ -487,3 +500,4 @@ window.__musee = {
     return null;
   }
 };
+document.dispatchEvent(new CustomEvent('musee:pret'));

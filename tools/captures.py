@@ -171,6 +171,169 @@ def litha(pw, browser, url, chrome, errors, check, shot):
     nogl.close()
 
 
+# ---------------- défi Mascotte ----------------
+PLI_READY = 'window.__pli && document.querySelector(".pli-root")'
+BUBBLE = "(() => { const b = document.querySelector('.pli-bubble'); return b && !b.hidden ? b.innerText.replace(/\\s+/g, ' ') : ''; })()"
+# surface (px²) du cartel affiché recouverte par Pli : sa feuille, son chapeau, son corps
+PLI_OVER = '''(() => {
+  const k = __musee.card, c = __musee.cardEl(k); if (!c || __musee.room < 1 || __musee.room > 5 || +k.split('-')[0] !== __musee.room) return 0;
+  const a = c.getBoundingClientRect(); let worst = 0;
+  for (const s of ['.pli-bubble:not([hidden]) .pli-sheet', '.pli-bubble:not([hidden]) .pli-sheet-hat', '.pli-launcher svg']) {
+    const e = document.querySelector(s); if (!e) continue;
+    const b = e.getBoundingClientRect();
+    const w = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)), h = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+    worst = Math.max(worst, Math.round(w * h));
+  }
+  return worst;
+})()'''
+
+
+def pli_checks(p_for, prefix, ctx, check, shot, go, settle, timeline):
+    """Chaque situation déclenche Pli (délai d'arrêt raccourci à 1,5 s pour le test), Échap le fait taire,
+    le réglage est gardé après rechargement, Pli ne cache jamais le cartel et ne retient pas le défilement."""
+    T = f'[pli {prefix}]'
+    c, p = p_for(f'pli-{prefix}', **ctx)
+    p.wait_for_function(PLI_READY, timeout=10000)
+    M, G, seg, objs = timeline(p)
+    bubble = lambda: p.evaluate(BUBBLE)
+    wait_bubble = lambda txt, ms=8000: p.wait_for_function(f"{BUBBLE}.includes({txt!r})", timeout=ms)
+    btn = lambda txt: p.locator('.pli-bubble .pli-btn', has_text=txt).first
+    fresh = lambda: p.evaluate('__pli.pli.forget(); __pli.pli.close(); __pli.cfg.arret = 20000')
+
+    # première visite : Pli se présente une fois, en peu de mots
+    p.wait_for_function(f"{BUBBLE}.includes('Bonjour')", timeout=8000)
+    p.wait_for_timeout(900)
+    shot(p, 'pli', f'{prefix}-01-presentation')
+    check(f'{T} présentation unique à la première visite', 'Échap' in bubble())
+    btn('Compris').click(); p.wait_for_timeout(300)
+
+    # 1. arrêt long sur un cartel
+    fresh(); go(p, objs[0]['at'], 300); settle(p)
+    p.evaluate('__pli.cfg.arret = 1500; window.dispatchEvent(new Event("scroll"))')
+    wait_bubble('vous retient')
+    p.wait_for_timeout(900)
+    shot(p, 'pli', f'{prefix}-02-arret-long')
+    check(f'{T} arrêt long sur un cartel → explication ciblée', 'Pluton' in bubble() and 'Planète naine' in bubble(), bubble()[:90])
+    check(f'{T} Pli et sa bulle ne cachent pas le cartel', p.evaluate(PLI_OVER) == 0, f"{p.evaluate(PLI_OVER)} px²")
+    live = p.evaluate("document.querySelector('.pli-root [aria-live]').getAttribute('aria-live')")
+    check(f'{T} message lisible sans son (aria-live poli)', live == 'polite')
+    if prefix == 'mobile':
+        btn('Lire le texte complet').click(); p.wait_for_timeout(400)
+        ok = p.evaluate("(() => { const c = __musee.cardEl('1-0'); return c.classList.contains('musee-long') && c.querySelector('.c-long').offsetHeight > 0 && c.querySelector('.c-court').offsetHeight === 0; })()")
+        shot(p, 'pli', f'{prefix}-03-texte-complet')
+        check(f'{T} aide utile : le texte complet s’affiche dans le cartel', ok)
+    else:
+        btn('Objet suivant').click(); p.wait_for_timeout(300); settle(p)
+        check(f'{T} aide utile : « Objet suivant » pose le visiteur sur l’objet suivant', p.evaluate('__musee.shown()') == '1-1', str(p.evaluate('__musee.shown()')))
+    # Pli ne retient pas le défilement : la molette sur sa bulle fait défiler le musée
+    fresh(); go(p, objs[0]['at'], 300); settle(p)
+    p.evaluate('__pli.pli.say("Test de défilement", { id: "essai", level: "blocker" })')
+    wait_bubble('Test de défilement')
+    box = p.locator('.pli-bubble .pli-text').bounding_box()
+    y0 = p.evaluate('scrollY')
+    p.mouse.move(box['x'] + 20, box['y'] + 8); p.mouse.wheel(0, 300); p.wait_for_timeout(700)
+    check(f'{T} la molette sur la bulle fait défiler le musée (aucun blocage)', p.evaluate('scrollY') > y0)
+
+    # Échap le fait taire
+    p.keyboard.press('Escape'); p.wait_for_timeout(1300)
+    check(f'{T} Échap fait taire Pli (veille 15 min)', p.evaluate("__pli.pli.isMuted() && __pli.pli.state === 'sleep'"))
+    shot(p, 'pli', f'{prefix}-04-echap-veille')
+    p.evaluate('__pli.pli.unmute(); __pli.pli.close()'); p.wait_for_timeout(300)
+
+    # 2. retours en arrière répétés
+    fresh(); go(p, objs[4]['at'], 300); settle(p)
+    p.mouse.move(640 if prefix != 'mobile' else 200, 60)
+    for _ in range(3):
+        for _ in range(3):
+            p.mouse.wheel(0, 100); p.wait_for_timeout(60)
+        p.wait_for_timeout(500)
+        for _ in range(2):
+            p.mouse.wheel(0, -100); p.wait_for_timeout(60)
+        p.wait_for_timeout(500)
+    try:
+        wait_bubble('sur 5')
+    except Exception:
+        print('  signaux :', p.evaluate('__pli.signaux'), p.evaluate('__pli.pli.stats()'), p.evaluate('[__pli.pli.state, __pli.pli.isMuted()]'))
+        raise
+    p.wait_for_timeout(900)
+    shot(p, 'pli', f'{prefix}-05-retours-en-arriere')
+    check(f'{T} retours en arrière répétés → « Salle 2 sur 5 »', 'salle 2 sur 5' in bubble(), bubble()[:80])
+    check(f'{T} (retours) Pli ne cache pas le cartel', p.evaluate(PLI_OVER) == 0, f"{p.evaluate(PLI_OVER)} px²")
+    btn('Début de la salle 2').click(); p.wait_for_timeout(500); settle(p)
+    check(f'{T} aide utile : « Début de la salle 2 » passe par l’ancre #salle-2', p.evaluate("location.hash") == '#salle-2' and p.evaluate('__musee.shown()') == '2-0',
+          f"{p.evaluate('location.hash')} {p.evaluate('__musee.shown()')}")
+
+    # 3. défilement très rapide
+    fresh(); go(p, objs[1]['at'], 300); settle(p)
+    # 25 crans en 0,4 s, joués dans la page : le Chromium de test (rendu logiciel) met plus d'une seconde par vrai cran
+    p.evaluate('''async () => { for (let i = 0; i < 25; i++) {
+        window.dispatchEvent(new WheelEvent('wheel', { deltaY: 100 })); scrollBy(0, __musee.CRAN); await new Promise((r) => setTimeout(r, 16)); } }''')
+    wait_bubble('Vous allez vite')
+    p.wait_for_timeout(900); settle(p)
+    shot(p, 'pli', f'{prefix}-06-defilement-rapide')
+    want_txt = 'flèche bas' if prefix == 'reduit' else 'arrêt doux'
+    check(f'{T} défilement très rapide → conseil de ralentir', want_txt in bubble(), bubble()[:90])
+
+    # 4. arrivée en salle 5
+    fresh(); go(p, objs[17]['at'] - 4 * M['C'], 300)
+    wait_bubble('Salle 5')
+    go(p, objs[17]['at'], 300); settle(p); p.wait_for_timeout(900)    # le premier souvenir arrive : la bulle reste, hors du cartel
+    shot(p, 'pli', f'{prefix}-07-salle5')
+    check(f'{T} arrivée en salle 5 → pourquoi c’est flou', 'le flou est voulu' in bubble().lower(), bubble()[:90])
+    check(f'{T} (salle 5) Pli ne cache pas le cartel', p.evaluate(PLI_OVER) == 0, f"{p.evaluate(PLI_OVER)} px²")
+    btn('Lire sans le flou').click(); p.wait_for_timeout(300)
+    check(f'{T} aide utile : « Lire sans le flou »', p.evaluate("document.documentElement.classList.contains('musee-net')"))
+
+    # 5. sortie : le résumé du parcours
+    fresh(); go(p, M['total'], 300)
+    wait_bubble('Merci de votre visite')
+    p.wait_for_timeout(900)
+    shot(p, 'pli', f'{prefix}-08-sortie-resume')
+    check(f'{T} sortie → résumé du parcours', re.search(r'\d+ objets vus sur 21', bubble()) is not None, bubble()[:90])
+
+    # réglage « discret ↔ bavard » au clavier, gardé après rechargement
+    fresh(); go(p, objs[2]['at'], 300); p.wait_for_timeout(1000)
+    p.focus('.pli-launcher'); p.keyboard.press('Enter'); p.wait_for_timeout(500)
+    btn('Régler Pli').click(); p.wait_for_timeout(300)
+    btn('Ouvrir les réglages').click()
+    p.wait_for_selector('#mp-freq', state='visible', timeout=5000); p.wait_for_timeout(600)
+    shot(p, 'pli', f'{prefix}-09-reglages')
+    focused = p.evaluate("document.activeElement.id")
+    p.keyboard.press('ArrowLeft'); p.wait_for_timeout(200)
+    check(f'{T} curseur au clavier : le focus y est, flèche gauche → discret', focused == 'mp-freq' and p.evaluate('__pli.pli.getFrequency()') == 'discreet',
+          f"{focused} {p.evaluate('__pli.pli.getFrequency()')}")
+    p.keyboard.press('Escape'); p.wait_for_timeout(1000)
+    check(f'{T} Échap ferme les réglages sans faire taire Pli', not p.evaluate('__pli.pli.isMuted()') and bubble() == '')
+    p.reload(); p.wait_for_function(OPEN, timeout=30000); p.wait_for_function(PLI_READY, timeout=10000)
+    p.wait_for_timeout(2200); p.evaluate('__pli.pli.close()')    # forget() a aussi effacé « déjà présenté » : la présentation revient, on la ferme
+    stored = p.evaluate("JSON.parse(localStorage.getItem('musee-pli') || '{}').freq")
+    check(f'{T} le choix « discret » est gardé après rechargement (localStorage)', p.evaluate('__pli.pli.getFrequency()') == 'discreet' and stored == 'discreet', str(stored))
+    # en discret, un simple arrêt ne fait pas parler Pli
+    go(p, objs[5]['at'], 300); settle(p)
+    p.evaluate('__pli.cfg.arret = 800; window.dispatchEvent(new Event("scroll"))'); p.wait_for_timeout(2500)
+    check(f'{T} en mode discret, un arrêt long ne déclenche rien', bubble() == '', bubble()[:60])
+
+    # mode Clippy : volontairement insistant, pour comparer
+    p.evaluate('__pli.cfg.arret = 20000; __pli.setClippy(true)')
+    p.evaluate('__musee.step(1)'); p.wait_for_timeout(300); settle(p)
+    wait_bubble('?', 6000)
+    p.wait_for_timeout(700)
+    shot(p, 'pli', f'{prefix}-10-mode-clippy')
+    said = bubble()
+    p.evaluate('__musee.step(1)'); p.wait_for_timeout(300); settle(p)
+    p.wait_for_function(f"{BUBBLE} && {BUBBLE} !== {said!r}", timeout=6000)
+    check(f'{T} mode Clippy : il parle à chaque objet', True)
+    p.evaluate('__pli.setClippy(false)')
+    check(f'{T} quitter le mode Clippy rend le réglage d’avant', p.evaluate('__pli.pli.getFrequency()') == 'discreet')
+
+    if prefix == 'reduit':
+        p.evaluate('__pli.pli.setHome(0)'); p.wait_for_timeout(50)
+        check(f'{T} mouvement réduit : Pli change de coin sans marcher', not p.evaluate("document.querySelector('.pli-root').hasAttribute('data-walk')"))
+    if prefix == 'mobile':
+        check(f'{T} petit format par défaut sur mobile', p.evaluate("document.querySelector('.pli-root').hasAttribute('data-mini')"))
+    c.close()
+
+
 def run(url, chrome, skip_shots, only=None):
     want = lambda k: not only or k in only
     OUT.mkdir(parents=True, exist_ok=True)
@@ -411,6 +574,7 @@ def run(url, chrome, skip_shots, only=None):
               for (const y of __musee.stops.slice(0, -1)) {
                 scrollTo(0, y); __musee.applyNow();
                 for (const b of document.querySelectorAll('button, a')) {
+                  if (b.closest('.pli-root')) continue;   // Pli (défi Mascotte) : un guide facultatif, pas une commande de visite
                   const r = b.getBoundingClientRect(), cs = getComputedStyle(b);
                   let o = 1; for (let e = b; e; e = e.parentElement) o *= +getComputedStyle(e).opacity;
                   if (r.width && r.height && r.bottom > 0 && r.top < innerHeight && cs.visibility !== 'hidden' && o > 0.05) out.push(b.textContent.trim());
@@ -419,7 +583,8 @@ def run(url, chrome, skip_shots, only=None):
               return out;
             })()''')
             check('aucun bouton visible pendant la visite', not bad, ', '.join(sorted(set(bad))))
-            words = p.evaluate("document.body.innerText")
+            # Pli (défi Mascotte) est mis de côté le temps de la lecture : ses menus d'aide sont facultatifs
+            words = p.evaluate("(() => { const r = document.querySelector('.pli-root'); if (r) r.style.display = 'none'; const t = document.body.innerText; if (r) r.style.display = ''; return t; })()")
             found = [w for w in ('Glissez', 'Survolez', 'Provoque', 'Cliquez', 'Appuyez') if re.search(w, words, re.I)]
             check('aucune consigne d’action (glisser, survoler, provoquer, cliquer)', not found, ', '.join(found))
             alts = p.evaluate("[...document.querySelectorAll('.cartel img')].filter(i => !i.closest('.ghost')).map(i => i.alt.trim().length)")
@@ -427,6 +592,10 @@ def run(url, chrome, skip_shots, only=None):
             sizes = {f.name: f.stat().st_size for f in (ROOT / 'assets' / 'images').glob('*.webp')}
             check('photos WebP ≤ 200 Ko', max(sizes.values()) <= 200 * 1024, f'max {max(sizes.values()) // 1024} Ko')
             c.close()
+        # ---------------- défi Mascotte : Pli, guide du musée ----------------
+        for prefix, ctx in (('desktop', DESKTOP), ('mobile', MOBILE), ('reduit', dict(reduced_motion='reduce', **DESKTOP))) if want('pli') else ():
+            pli_checks(p_for=lambda n, **k: page_for(n, **k), prefix=prefix, ctx=ctx, check=check, shot=shot, go=go, settle=settle, timeline=timeline)
+
         # ---------------- défi Litha : le loader avant l'entrée ----------------
         if want('litha'):
             litha(pw, browser, url, chrome, errors, check, shot)
@@ -458,6 +627,6 @@ if __name__ == '__main__':
     ap.add_argument('--url', default='http://127.0.0.1:8765/')
     ap.add_argument('--chrome', default=os.environ.get('CHROME_PATH'))
     ap.add_argument('--skip-shots', action='store_true')
-    ap.add_argument('--only', help='molette,vitesse,contraste,clavier,litha')
+    ap.add_argument('--only', help='molette,vitesse,contraste,clavier,pli,litha')
     a = ap.parse_args()
     run(a.url, a.chrome, a.skip_shots, a.only.split(',') if a.only else None)
