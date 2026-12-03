@@ -3,6 +3,16 @@
 Projet de l'équipe TechNova (FST – Université de Nouakchott) pour la Nuit de l'Info 2026 : une entrée, cinq salles de 2006 à 2046, et une sortie.
 Le visiteur ne fait qu'une chose : **faire défiler** (molette, pavé tactile, doigt). Aucun clic, aucun glisser, aucun bouton à presser.
 
+## Défi Litha
+
+**Où le voir** : à l'ouverture du musée (recharger la page). Une machine à café Litha Espresso remplit le verre au rythme du vrai chargement (police, images des salles, three.js et scène 3D, moteur de visite), annonce « Votre visite est prête », puis se ferme seule sur l'entrée.
+
+- Paquet npm : [`@hamewi/litha-coffee-loader`](https://www.npmjs.com/package/@hamewi/litha-coffee-loader), version 1.0.1, copié dans `vendor/litha/` (licence MIT, aucun CDN, aucune étape de build)
+- Dépôt du paquet : <https://github.com/medleminemoustapha63-tech/nuitInfo>
+- Intégration : `js/litha-boot.js` (suivi du chargement, textes) et `css/litha.css` (habillage)
+
+Si une image ou un module ne se charge pas (ou après 15 s d'attente), la machine passe en mode erreur et le musée s'ouvre quand même : sans 3D si c'est la scène qui manque, en page simple si c'est le moteur de visite. Mouvement réduit et absence de WebGL sont pris en charge. Cette version du paquet n'a pas de son.
+
 ## Lancer
 
 Il faut un petit serveur local (les modules JavaScript ne se chargent pas en `file://`) :
@@ -63,8 +73,10 @@ js/main.js            moteur de défilement : chronologie, paliers, lissage, arr
 js/rooms.js           les cinq mécaniques, chacune fonction de la position de défilement
 js/scene.js           un seul canvas WebGL : ciel en shader, nuage de particules (6 formes), bloom
 js/icons.js           icônes des objets exposés (SVG)
+js/litha-boot.js      ouverture du musée avec le loader Litha
+css/litha.css         habillage du loader et page de secours
 assets/images/        photos d'archive (WebP), illustrations originales (SVG), CREDITS.md
-vendor/               three.js r170 et ses modules de post-traitement
+vendor/               three.js r170 et ses modules de post-traitement ; litha/ (loader 1.0.1)
 fonts/                Lexend
 tools/captures.py     captures d'écran et vérifications (Playwright)
 tools/serve.py        serveur local (file d'attente plus longue que http.server)
@@ -93,6 +105,7 @@ Le script prend les captures, puis vérifie :
 - le clavier, la pause, les annonces `aria-live`, les commandes cachées ;
 - le **contraste mesuré** des textes de chaque cartel (pixels réels sous le texte), desktop et mobile ;
 - qu'aucun cartel ne masque l'objet actif de la mécanique ;
+- le loader Litha (desktop, mobile, mouvement réduit, sans WebGL, pannes) ;
 - qu'il n'y a aucune erreur dans la console.
 
 Pour refaire les photos : `python tools/images.py --src <dossier des originaux>` (les originaux, téléchargés depuis les pages Commons listées dans les crédits, ne sont pas versionnés).

@@ -110,9 +110,15 @@ decorateCartels();
 
 /* ---------- WebGL (optional) ---------- */
 let scene = null;
+let createScene = null;
 try {
-  const { createScene } = await import('./scene.js');
-  scene = createScene($('#gl'), { mobile, reduce });
+  ({ createScene } = await import('./scene.js'));
+  window.__litha?.sceneLoaded();
+} catch (err) { console.warn('Module 3D non chargé :', err.message); window.__litha?.sceneFailed(err); }
+// asked first on a throwaway canvas: without WebGL, three.js would log an error before giving up
+const hasGL = !!document.createElement('canvas').getContext('webgl2');
+try {
+  if (createScene && hasGL) scene = createScene($('#gl'), { mobile, reduce });
 } catch (err) { console.warn('WebGL indisponible :', err.message); scene = null; }
 if (scene) root.classList.add('gl'); else $('#noGl').hidden = false;
 
@@ -449,7 +455,8 @@ function frame(now) {
   if (pendingFocus && (Math.abs(scrollY - pendingFocus.y) < 2 || now > pendingFocus.until)) {
     ignoreFocusUntil = now + 300; pendingFocus.el?.focus({ preventScroll: true }); pendingFocus = null;
   }
-  if (scene && !document.hidden) scene.render({ ...sceneSt, orb, time });
+  // nothing to draw while the opaque loader covers the page
+  if (scene && !document.hidden && !root.classList.contains('litha-attente')) scene.render({ ...sceneSt, orb, time });
   requestAnimationFrame(frame);
 }
 
@@ -458,7 +465,9 @@ const start = { '#salle-1': 1, '#salle-2': 2, '#salle-3': 3, '#salle-4': 4, '#sa
 if (start) scrollTo(0, goStops[start]);
 dispY = scrollY; prevY = scrollY;
 apply(stateAt(dispY), dispY);
+scene?.render({ ...sceneSt, orb, time });   // shaders compiled before the visitor comes in
 requestAnimationFrame(frame);
+window.__litha?.ready();
 
 /* for the checks in tools/captures.py */
 window.__musee = {
