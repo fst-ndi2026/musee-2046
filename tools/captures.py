@@ -216,7 +216,7 @@ def casse(browser, url, errors, check, shot):
         shot(p, 'casse', f'{prefix}-1-sortie')
         free = link.evaluate("a => { const r = a.getBoundingClientRect(); return a.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }")
         check(f'{T} sortie : « Casser le musée » visible et non couvert', link.is_visible() and free)
-        over = p.evaluate("""(() => { const a = document.querySelector('.exit-actions').getBoundingClientRect(); let n = 0;
+        over = p.evaluate("""(() => { const a = document.querySelector(__musee.mobile ? '.exit-inner' : '.exit-actions').getBoundingClientRect(); let n = 0;
           for (const e of document.querySelectorAll('.pli-bubble:not([hidden]) .pli-sheet, .pli-bubble:not([hidden]) .pli-sheet-hat, .pli-launcher svg')) {
             const b = e.getBoundingClientRect();
             n += Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)); }

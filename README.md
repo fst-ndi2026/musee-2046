@@ -34,7 +34,7 @@ Si une image ou un module ne se charge pas (ou après 15 s sans aucune avancée)
 
 **Où le voir** : à la sortie du musée, « Casser le musée » (ou directement `/casse/`). Un casse-briques où les briques sont les vrais éléments de la page, dont les titres et les années des cinq salles. « ← Retour au musée », en haut, ne se casse pas.
 
-- Jeu créé par **Mohamed Cheriv** (coéquipier, GitHub `mohamedElvadhel`), licence MIT.
+- Jeu créé par **mohamedElvadhel** (coéquipier, Équipe FST – Université de Nouakchott), licence MIT.
 - Dépôt d'origine : <https://github.com/mohamedElvadhel/ndi2026-casse-site> · version seule en ligne : <https://ndi2026-casse-site.vercel.app>
 - `casse-src/` : copie de ses sources avec les adaptations au musée ; `casse/` : le résultat construit, versionné pour que le musée reste un site statique sans étape de build.
 
