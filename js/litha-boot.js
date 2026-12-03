@@ -5,7 +5,7 @@
 (function () {
   if (typeof LithaCoffeeLoader === 'undefined') return;
   var root = document.documentElement;
-  var WATCHDOG = 15000;    // au-delà, on n'attend plus
+  var WATCHDOG = 15000;    // sans aucune avancée pendant ce temps, on n'attend plus
   var ERROR_DELAY = 2800;  // le temps de lire le message d'échec
   var done = 0, total = 0, engine = false, failed = false, delayOver = false, closed = false;
 
@@ -31,7 +31,8 @@
   // pendant l'attente, le musée ne défile pas derrière la fenêtre
   function hold(e) {
     if (e.type === 'keydown') {
-      if (e.key === 'Tab' || e.key === 'Escape' || e.key === 'Enter' || e.ctrlKey || e.metaKey || e.altKey) return;
+      // seules les touches de visite sont retenues (F5, F12, Tab, Échap… restent libres)
+      if (!/^(Arrow(Up|Down|Left|Right)|Page(Up|Down)|Home|End| |p|P)$/.test(e.key) || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === ' ' && e.target.closest && e.target.closest('.litha-card button')) { e.stopImmediatePropagation(); return; }
       e.stopImmediatePropagation();
     }
@@ -45,7 +46,7 @@
     failed = true;
     loader.fail('Le musée ouvre quand même, avec ce qui est arrivé.');
   }
-  function step() { done++; if (!failed && !closed) loader.setProgress(done / total * 100); }
+  function step() { done++; if (!closed) arm(); if (!failed && !closed) loader.setProgress(done / total * 100); }
 
   // le moteur de visite ne démarrera pas (ou pas à temps) : le contenu passe en page simple, lisible
   function plain(on) {
@@ -64,12 +65,15 @@
     var t = e.target;
     if (t === window ? /\/js\/[^/]+\.js/.test(e.filename || '') : t && t.tagName === 'SCRIPT' && /js\/main\.js$/.test(t.src)) broken();
   }, true);
-  var timer = setTimeout(function () {
+  var timer;
+  function arm() { clearTimeout(timer); timer = setTimeout(stalled, WATCHDOG); }
+  function stalled() {
     if (total && done === total) return loader.hide();   // tout est là, seule la jauge traîne
     fail();
     if (!engine) { plain(true); engine = true; }
     maybeClose();
-  }, WATCHDOG);
+  }
+  arm();
 
   // signaux envoyés par js/main.js
   var moduleReady;

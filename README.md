@@ -11,7 +11,7 @@ Le visiteur ne fait qu'une chose : **faire défiler** (molette, pavé tactile, d
 - Dépôt du paquet : <https://github.com/medleminemoustapha63-tech/nuitInfo>
 - Intégration : `js/litha-boot.js` (suivi du chargement, textes) et `css/litha.css` (habillage)
 
-Si une image ou un module ne se charge pas (ou après 15 s d'attente), la machine passe en mode erreur et le musée s'ouvre quand même : sans 3D si c'est la scène qui manque, en page simple si c'est le moteur de visite. Mouvement réduit et absence de WebGL sont pris en charge. Cette version du paquet n'a pas de son.
+Si une image ou un module ne se charge pas (ou après 15 s sans aucune avancée), la machine passe en mode erreur et le musée s'ouvre quand même : sans 3D si c'est la scène qui manque, en page simple si c'est le moteur de visite. Mouvement réduit et absence de WebGL sont pris en charge. Cette version du paquet n'a pas de son.
 
 ## Défi Mascotte
 

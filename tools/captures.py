@@ -170,6 +170,29 @@ def litha(pw, browser, url, chrome, errors, check, shot):
         c.close()
     nogl.close()
 
+    # un fichier qui ne répond jamais : le garde-fou ouvre le musée, puis le moteur arrive en retard
+    c = browser.new_context(**DESKTOP)
+    p = c.new_page()
+    p.on('pageerror', lambda e: errors.append(f'[litha attente] pageerror : {e}'))
+    held = []
+    p.route('**/three.module.min.js', lambda r: held.append(r))
+    p.goto(url, wait_until='commit')
+    p.wait_for_function("document.querySelector('.litha-card.litha-error')", timeout=40000)
+    p.wait_for_function("!document.querySelector('.litha-ov')", timeout=30000)
+    p.mouse.move(200, 300); p.mouse.wheel(0, 600); p.wait_for_timeout(1200)
+    check('[litha attente] fichier sans réponse : page de secours qui défile', p.evaluate("document.documentElement.classList.contains('degrade') && scrollY > 0"))
+    shot(p, 'litha', 'attente-1-secours')
+    p.evaluate('scrollTo(0, 0)')
+    held[0].continue_()
+    p.wait_for_function(OPEN, timeout=30000)
+    p.wait_for_timeout(2000)
+    check('[litha attente] le moteur arrive en retard : le musée reprend sa forme', p.evaluate("!document.documentElement.classList.contains('degrade')"))
+    shot(p, 'litha', 'attente-2-reprise-entree')
+    p.evaluate('scrollTo(0, __musee.stops[10])'); p.wait_for_timeout(2500)
+    check('[litha attente] après reprise, un objet du milieu s’affiche', bool(p.evaluate('__musee.shown()')), str(p.evaluate('__musee.shown()')))
+    shot(p, 'litha', 'attente-3-reprise-milieu')
+    c.close()
+
 
 # ---------------- défi Mascotte ----------------
 PLI_READY = 'window.__pli && document.querySelector(".pli-root")'
