@@ -7,6 +7,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { createGallery } from './galerie.js';
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -254,6 +255,8 @@ export function createScene(canvas, { mobile, reduce }) {
   });
   const cloud = new THREE.Points(geo, cloudMat);
   cloud.frustumCulled = false; scene.add(cloud);
+  /* mission F: room 1 is a gallery (js/galerie.js); the cloud of room 1 becomes the orrery at the far end */
+  const gallery = createGallery({ scene, mobile, reduce });
 
   function puffTexture() {
     const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
@@ -336,17 +339,30 @@ export function createScene(canvas, { mobile, reduce }) {
     s.uWarp.value = st.warp; s.uWarpPh.value = phase;
     s.uWarpCol.value.set(P.light > 0.5 ? '#2a3f78' : '#dfe8ff');
 
+    // the gallery of room 1 takes the camera when it shows; the room-1 cloud hangs at the orrery
+    const gr = gallery.pose(st.gal || { t: 'none' }, camera, vw, vh);
+    if (gr.g > 0.001) {
+      const O = gallery.orrery, sc = 0.16;
+      if (z < 1) { u.uOffB.value.lerp(O, gr.g); u.uScB.value = lerp(u.uScB.value, sc, gr.g); }
+      else {
+        if (st.from === 1) { u.uOffA.value.lerp(O, gr.g); u.uScA.value = lerp(u.uScA.value, sc, gr.g); }
+        if (st.to === 1) { u.uOffB.value.lerp(O, gr.g); u.uScB.value = lerp(u.uScB.value, sc, gr.g); }
+      }
+      halo.visible = halo.visible && gr.g < 0.5; flashSprite.material.opacity *= 1 - gr.g;
+    }
     bloom.threshold = lerp(0.55, 1.0, P.light);
     bloom.strength = P.bloom * (1 - P.light) + u.uFlash.value * 0.08;
+    if (gr.g > 0.001) { bloom.strength *= 1 - 0.85 * gr.g; bloom.threshold = lerp(bloom.threshold, 0.95, gr.g); }
     composer.render();
   }
 
   function resize() {
     camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+    gallery.framing(innerWidth / innerHeight);
     renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
     skyMat.uniforms.uRes.value.set(innerWidth, innerHeight);
     cloudMat.uniforms.uScale.value = innerHeight * dpr * 0.03;
   }
 
-  return { render, resize };
+  return { render, resize, gallery };
 }

@@ -499,6 +499,16 @@ function apply(st, yNow) {
     if (st.to === 5) sceneSt.decay = 0.15 * smooth(0.5, 1, st.q);
   } else { sceneSt.from = sceneSt.to = 5; sceneSt.oxA = sceneSt.oxB = -0.06; sceneSt.pal = st.t === 'out' ? 5 + smooth(0.2, 0.8, st.q) : 6; sceneSt.decay = st.t === 'out' ? lerp(decay || 0.9, 1, st.q) : 1; }
   if (reduce) { sceneSt.warp = 0; sceneSt.pal = Math.round(sceneSt.pal); sceneSt.k = Math.round(sceneSt.k); sceneSt.oxA = sceneSt.oxB = 0; }
+  // mission F: room 1 is a gallery (only with WebGL; without it the flat version stays)
+  sceneSt.gal = st.t === 'dive' ? { t: 'dive', d }
+    : st.t === 'room' && st.r === 1 ? { t: 'room', pos: st.pos, intro: st.intro }
+    : st.t === 'pass' && st.from === 1 ? { t: 'pass', q: st.q } : { t: 'none' };
+  if (scene) {
+    const on = (st.t === 'dive' && d > 0.62) || (st.t === 'room' && st.r === 1) || (st.t === 'pass' && st.from === 1 && st.q < 0.42);
+    document.body.classList.toggle('galerie', on);
+    // desktop: the cartel goes to the side opposite the painting (paintings alternate: right wall first)
+    if (st.t === 'room' && st.r === 1) document.body.classList.toggle('galerie-g', Math.round(st.pos) % 2 === 0);
+  }
 }
 
 function __cardEl(key) { const [r, i] = String(key).split('-').map(Number); return cards[r]?.[i] ?? null; }

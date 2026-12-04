@@ -579,3 +579,10 @@ html.paused *, html.paused *::before, html.paused *::after { animation-play-stat
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
+
+/* mission F · room 1 in gallery mode: the orrery and the frise on the floor replace the flat mechanic */
+body.galerie .r1 .wheel, body.galerie .r1-years { visibility: hidden !important; }
+@media (min-width: 900px) {
+  body.galerie.galerie-g .r1 .cartels { right: auto; left: var(--pad); }
+  body.galerie .r1 .room-head { opacity: 0; transition: opacity .4s; }
+}
