@@ -15,7 +15,7 @@ Ce serveur sert le musée tel quel et ajoute les quatre scripts de Pli juste ava
 
 ```sh
 python pli/serve.py                      # dans un terminal
-node pli/tests/musee.e2e.js              # dans un autre : 28 vérifications, environ 3 min
+node pli/tests/musee.e2e.js              # dans un autre : 33 vérifications, environ 4 min (PARALLEL=1 sur une machine lente)
 python tools/captures.py --url http://127.0.0.1:8766/ --skip-shots --only veille   # la veille « deux yeux » (Playwright)
 ```
 

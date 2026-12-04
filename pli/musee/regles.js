@@ -53,6 +53,31 @@
           A.presenter({ type: 'text', title: d.annee + ' · ' + d.titre, text: d.texte + ' ' + d.pourquoi });
         } }] },
 
+      /* ---------- Blocage : le visiteur pousse contre le bout de la page (le geste reste sans effet) ---------- */
+      { id: 'butee-bas', on: 'musee:butee', level: 'blocker', mood: 'concern', maxShows: 3, cooldown: 15000,
+        when: function (ctx, d) { return d.sens === 'bas'; },
+        text: function () { return E.vus.size < E.total ? 'C’est la fin du musée : on ne descend plus. Le plan montre les objets qui restent.' : 'C’est la fin du musée : on ne descend plus. Revenir à l’entrée ?'; },
+        why: 'Vous avez fait défiler vers le bas trois fois de suite alors que la page ne bouge plus.',
+        actions: [{ label: 'Revenir à l’entrée', run: function () { A.allerSalle(0); } },
+                  { label: 'Voir le plan', keepOpen: true, run: function () { A.presenter({ type: 'plan-musee', title: 'Plan du musée' }); } }] },
+      { id: 'butee-haut', on: 'musee:butee', level: 'blocker', mood: 'concern', maxShows: 3, cooldown: 15000,
+        when: function (ctx, d) { return d.sens === 'haut'; },
+        text: 'Vous êtes tout en haut : le musée se visite vers le bas, de 2006 à 2046.',
+        why: 'Vous avez fait défiler vers le haut trois fois de suite alors que la page ne bouge plus.',
+        actions: [{ label: 'Entrer dans la salle 1', run: function () { A.allerSalle(1); } }] },
+
+      /* ---------- Inactivité : 30 s sans rien faire ---------- */
+      { id: 'inactif', on: 'musee:inactif', level: 'hint', maxShows: 3, cooldown: 60000,
+        text: function () {
+          var s = E.salle;
+          if (s >= 1 && s <= 5) return 'Toujours là ? Vous êtes en salle ' + s + '. On passe à l’objet suivant ?';
+          return s === 6 ? 'Toujours là ? La visite est finie : on recommence depuis 2006 ?' : 'Toujours là ? Faites défiler vers le bas pour entrer en 2006.';
+        },
+        why: function (ctx, d) { return 'Rien n’a bougé depuis ' + ((d && d.secondes) || 30) + ' secondes : ni molette, ni touche, ni doigt.'; },
+        actions: [{ label: function () { var s = E.salle; return s >= 1 && s <= 5 ? 'Objet suivant' : s === 6 ? 'Revenir à l’entrée' : 'Entrer dans la salle 1'; },
+                    run: function () { var s = E.salle; if (s >= 1 && s <= 5) A.etape(1); else A.allerSalle(s === 6 ? 0 : 1); } },
+                  { label: 'Voir le plan', keepOpen: true, run: function () { A.presenter({ type: 'plan-musee', title: 'Plan du musée' }); } }] },
+
       /* ---------- Scénario 3 : la réussite ---------- */
       { id: 'salle-retrouvee', on: 'musee:salle-complete', level: 'praise', mood: 'happy', maxShows: 5,
         when: function (ctx, d) { return d.retour; },            // un bravo seulement après une difficulté surmontée

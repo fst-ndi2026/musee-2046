@@ -25,7 +25,7 @@
     // Aller à un objet précis : position du palier lue dans le musée ; à défaut, le début de sa salle.
     allerCartel: function (r, i) {
       var m = g.__musee, k = E.gi(r, i);
-      NS.contexte.voulu();   // l'utilisateur a choisi cet objet : les objets franchis en route ne sont pas « passés »
+      NS.contexte.voulu(k);   // l'utilisateur a choisi cet objet : les objets franchis en route ne sont pas « passés »
       if (m && m.stops && m.stops.length === E.total + 2) g.scrollTo({ top: m.stops[1 + k], behavior: reduce ? 'auto' : 'smooth' });
       else A.allerSalle(r);
     },

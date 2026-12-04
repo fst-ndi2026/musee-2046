@@ -3,6 +3,29 @@
 Projet de l'équipe TechNova (FST – Université de Nouakchott) pour la Nuit de l'Info 2026 : une entrée, cinq salles de 2006 à 2046, et une sortie.
 Le visiteur ne fait qu'une chose : **faire défiler** (molette, pavé tactile, doigt). Aucun clic, aucun glisser, aucun bouton à presser.
 
+## Défi CESI — Mascotte
+
+**À tester ici :** <https://abdellahi123k-gif.github.io/pili/> (aucune installation ; ordinateur ou téléphone).
+
+**Vidéo de démonstration (1 min 16) :** <https://abdellahi123k-gif.github.io/pili/demo-pli.mp4>
+
+**Le concept.** Pli est un marque-page de papier plié qui vit dans le coin bas de l'écran. Il observe la visite (salle, objet affiché, défilement) et ne parle que lorsqu'il est utile : une phrase courte, une action qui la fait, et un lien « Pourquoi je dis ça ? ». Quand on lui demande le silence, il se roule en deux yeux au bord bas de l'écran.
+
+**Situations à tester (moins de 30 s chacune)**
+
+| # | Situation | Comment la reproduire | Ce que fait Pli |
+|---|---|---|---|
+| 1 | Tâche principale : visiter | Faire défiler jusqu'à un objet de la salle 1, puis cliquer sur Pli → « Où suis-je ? » | Il donne la salle et l'objet affichés, et propose « Objet suivant ». En salle 5, il propose seul le texte complet d'un souvenir effacé. |
+| 2 | Erreur ou blocage | Aller à la fin (touche Fin) puis donner 3 coups de molette vers le bas ; ou, tout en haut, 3 coups vers le haut. Autre blocage : faire défiler très vite au-delà de 2 objets, puis s'arrêter. | « C'est la fin du musée : on ne descend plus » avec « Revenir à l'entrée » ; ou « Vous avez passé 2 objets sans les voir » avec « Revenir à… ». |
+| 3 | Inactivité ~30 s | Ne plus toucher à rien (la souris peut rester sur la page) | « Toujours là ? » avec l'action qui fait avancer la visite. À l'entrée, une première aide arrive dès 9 s sans défiler. |
+| 4 | Réduire, couper, régler, mémoriser, rappeler | Cliquer sur Pli → « Réglages » : choisir le niveau d'intrusion, cocher « Me faire tout petit » ; puis « Chut » → « jusqu'à ce que vous me rappeliez ». Recharger la page. | Les réglages et le silence sont gardés (`localStorage`). Pli dort en deux yeux au bord bas ; un clic sur les yeux (ou Alt+Maj+B) le rappelle. |
+
+**Régler ou couper l'intrusion** (Pli → Réglages → « Quand puis-je parler ? ») : *Dès que je peux aider* (bavard), *Quand vous semblez bloqué* (par défaut), *Seulement en cas d'erreur* (discret : seuls les blocages sont dits), *Jamais de moi-même* (il ne répond qu'à la demande). « Chut » le fait taire 15 minutes, pour la session ou jusqu'au rappel. « Me faire tout petit » le réduit. « Animations : désactivées » coupe tout mouvement (respecte aussi `prefers-reduced-motion`). « Oublier mes préférences » remet tout à zéro. Musée sans Pli : ajouter `?pli=0` à l'adresse.
+
+**Bonus.** *Mode d'antan* (Réglages, case à cocher) : comme les assistants d'autrefois, Pli propose son aide à chaque nouvelle salle. *Plan du musée* (Pli → « Plan du musée ») : Pli se transforme en petit appareil numérique et affiche les 21 objets, vus ou non, pour y aller directement.
+
+Détails techniques et tests : [pli/README.md](pli/README.md).
+
 ## Lancer
 
 Il faut un petit serveur local (les modules JavaScript ne se chargent pas en `file://`) :

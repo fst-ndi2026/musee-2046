@@ -13,6 +13,8 @@ function loadPuppeteer() {
 const puppeteer = loadPuppeteer();
 const URL = process.env.MUSEE_URL || 'http://127.0.0.1:8766/';
 const CHROME = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+// En conteneur (root, CI), Chrome refuse de démarrer sans --no-sandbox.
+const ARGS = process.getuid && process.getuid() === 0 ? ['--no-sandbox'] : [];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [];
 function check(name, ok, info) { results.push({ name, ok: !!ok, info }); }
@@ -60,7 +62,7 @@ async function clickBtn(p, re) {
     const b = [...document.querySelectorAll('.pli-bubble button')].find((x) => new RegExp(src).test(x.textContent));
     if (b) b.click(); return !!b;
   }, re.source);
-  if (!ok) throw new Error('bouton introuvable : ' + re);
+  if (!ok) throw new Error('bouton introuvable : ' + re + ' — bulle : ' + (await bubbleText(p)).replace(/\s+/g, ' ').slice(0, 160));
 }
 const settle = (p, ms = 3600) => p.waitForFunction((ms) => performance.now() - window.__ls > ms && !document.querySelector('.pli-root').hasAttribute('data-walk'), { timeout: 15000, polling: 100 }, ms);
 // Texte de la page caché par une boîte : lignes de texte réellement dessinées (px²), Pli exclu, éléments invisibles exclus.
@@ -266,6 +268,79 @@ const groups = {
     await p.ctx.close();
   },
 
+  /* ---------- scénario du jury (Défi CESI — Mascotte) : les quatre étapes, comme un visiteur ---------- */
+  async juryTache(b) {
+    // a. tâche principale : visiter une salle et lire un objet → Pli ouvert sait où l'on est
+    const p = await openPage(b);
+    await goStop(p, 3); await wait(VU);
+    await p.click('.pli-launcher'); await wait(600);
+    await clickBtn(p, /Où suis-je/);
+    await waitTip(p, /Salle 1 sur 5.*Objet 3 sur \d/);
+    const t = await bubbleText(p);
+    check('jury a (tâche principale) : en salle 1, objet 3 → « Où suis-je ? » donne la salle et l’objet affichés, avec « Objet suivant »', /Objet suivant/.test(t) && !p.errors.length, { t: t.slice(0, 160), errors: p.errors });
+    await p.ctx.close();
+  },
+
+  async juryBlocage(b) {
+    // b. blocage volontaire : pousser contre le bas de la page à la sortie (le geste reste sans effet)
+    const p = await openPage(b);
+    await goStop(p, 22);
+    await p.evaluate(() => scrollTo(0, document.documentElement.scrollHeight)); await wait(800);
+    await p.mouse.move(600, 400);
+    for (let i = 0; i < 3; i++) { await p.mouse.wheel({ deltaY: 300 }); await wait(250); }
+    await waitTip(p, /C’est la fin du musée/, 6000);
+    const r = await p.evaluate(() => ({ focusIn: document.querySelector('.pli-root').contains(document.activeElement), t: document.querySelector('.pli-bubble').innerText }));
+    await clickBtn(p, /Revenir à l’entrée/);
+    const back = await p.waitForFunction(() => +document.documentElement.dataset.room === 0, { timeout: 10000, polling: 100 }).then(() => true, () => false);
+    check('jury b (blocage) : 3 coups de molette contre le bas de la sortie → Pli le dit (sans voler le focus) et « Revenir à l’entrée » y mène', !r.focusIn && back, { ...r, back });
+    // et contre le haut, à l'entrée, même en mode discret (un blocage est toujours dit)
+    await settle(p, 1500);
+    await p.evaluate(() => { pliMusee.dismiss && pliMusee.dismiss(); pliMusee.setFrequency('discreet'); scrollTo(0, 0); }); await wait(600);
+    for (let i = 0; i < 3; i++) { await p.mouse.wheel({ deltaY: -300 }); await wait(250); }
+    await waitTip(p, /tout en haut/, 6000);
+    check('jury b bis : en mode discret, 3 coups contre le haut de l’entrée → Pli indique le sens de la visite', true);
+    await p.ctx.close();
+  },
+
+  async juryInactif(b) {
+    // c. rester inactif ~30 s en salle 2 (rien : ni molette, ni touche, ni clic) → Pli relance le visiteur
+    const p = await openPage(b);
+    await goStop(p, 6); await wait(VU);
+    const t0 = Date.now();
+    await waitTip(p, /Toujours là \? Vous êtes en salle 2/, 40000);
+    const dt = Date.now() - t0;
+    await clickBtn(p, /Objet suivant/);
+    const went = await p.waitForFunction(() => { const c = PliMusee.etat.cartel; return c && PliMusee.etat.gi(c.r, c.i) === 6; }, { timeout: 8000, polling: 100 }).then(() => true, () => false);
+    check('jury c (inactivité) : ≈ 30 s sans rien faire → « Toujours là ? » et « Objet suivant » fait avancer la visite', dt > 25000 && dt < 40000 && went, { dt, went });
+    await p.ctx.close();
+  },
+
+  async juryReglages(b) {
+    // d. régler par l'interface : « Seulement en cas d'erreur » + tout petit, puis « Chut » jusqu'au rappel ; recharger ; rappeler
+    const p = await openPage(b);
+    await goStop(p, 3); await settle(p, 800);   // en salle 1 : l'aide d'accueil de l'entrée (9 s) ne s'en mêle pas
+    await p.$eval('.pli-launcher', (l) => l.click());
+    await p.waitForFunction(() => [...document.querySelectorAll('.pli-bubble button')].some((x) => /Réglages/.test(x.textContent)), { timeout: 10000, polling: 100 });
+    await clickBtn(p, /Réglages/);
+    await p.evaluate(() => {
+      const pick = (re) => [...document.querySelectorAll('.pli-bubble label')].find((l) => re.test(l.textContent)).querySelector('input').click();
+      pick(/Seulement en cas d’erreur/); pick(/tout petit/);
+    });
+    await clickBtn(p, /^Chut$/);
+    await p.evaluate(() => [...document.querySelectorAll('.pli-bubble label')].find((l) => /jusqu’à ce que vous me rappeliez/.test(l.textContent)).querySelector('input').click());
+    await p.waitForFunction(() => document.querySelector('.pli-root').dataset.state === 'sleep', { timeout: 8000, polling: 100 });
+    await p.reload({ waitUntil: 'load', timeout: 60000 });
+    await p.waitForFunction(() => window.pliMusee, { timeout: 30000, polling: 100 }); await wait(800);
+    const r = await p.evaluate(() => ({ f: pliMusee.getFrequency(), mini: pliMusee.isMinimized(), muted: pliMusee.isMuted(), state: document.querySelector('.pli-root').dataset.state }));
+    check('jury d (réglages) : après rechargement, Pli reste discret, tout petit et endormi (deux yeux au bord bas)', r.f === 'discreet' && r.mini && r.muted && r.state === 'sleep', r);
+    await p.$eval('.pli-launcher', (l) => l.click());
+    await p.waitForFunction(() => { const b = document.querySelector('.pli-bubble'); return b && !b.hidden && /Réglages/.test(b.innerText); }, { timeout: 10000, polling: 100 })
+      .catch(async () => { throw new Error('rappel : ' + JSON.stringify(await p.evaluate(() => ({ b: document.querySelector('.pli-bubble').innerText.slice(0, 120), s: document.querySelector('.pli-root').dataset.state, j: PliMusee.journal.slice(-8).map((x) => x[0] + ' ' + JSON.stringify(x[1]).slice(0, 50)) })))); });
+    const w = await p.evaluate(() => ({ muted: pliMusee.isMuted(), state: document.querySelector('.pli-root').dataset.state }));
+    check('jury d bis : un clic sur les yeux rappelle Pli, son aide s’ouvre', !w.muted && w.state !== 'sleep', w);
+    await p.ctx.close();
+  },
+
   async reduitEtPause(b) {
     const p = await openPage(b, { reduced: true });
     const r0 = await p.evaluate(() => document.querySelector('.pli-root').classList.contains('pli-motion'));
@@ -380,9 +455,9 @@ const groups = {
 
 (async () => {
   const t0 = Date.now();
-  const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new' });
+  const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ARGS });
   // WebGL réel (rendu logiciel) : le musée complet avec Pli, sans erreur
-  const gl = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
+  const gl = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: [...ARGS, '--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
   const names = Object.keys(groups).filter((n) => !process.env.ONLY || process.env.ONLY.split(',').includes(n));   // ONLY=veilleChevauchement,preferences
   const pool = names.slice(), running = [];
   const runOne = async (n) => { try { await groups[n](browser); } catch (e) { check(`${n} : ${e.message.split('\n')[0]}`, false); } };

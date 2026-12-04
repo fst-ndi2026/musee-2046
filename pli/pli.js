@@ -2167,7 +2167,7 @@
       var lvl = tip.rule.level || 'hint';
       var f = freq();
       if (current && current.rule.id === tip.rule.id) return;           // déjà affiché
-      var canSpeak = !isMuted() && f.levels.indexOf(lvl === 'praise' ? 'hint' : lvl) !== -1 && (lvl === 'praise' || S.spoken < f.budget)
+      var canSpeak = !isMuted() && f.levels.indexOf(lvl === 'praise' ? 'hint' : lvl) !== -1 && (lvl === 'praise' || lvl === 'blocker' || S.spoken < f.budget)   // une erreur ou un blocage est toujours dit (sauf « Jamais »)
         && (!L.mini || lvl === 'blocker');   // réduit : seules les erreurs sont dites, le reste devient un signal
       if (lvl === 'praise') {
         // Félicitations : seulement si la bulle est libre et l'utilisateur sortait d'une difficulté.
@@ -2183,8 +2183,15 @@
       log('queued', tip.rule.id);
     }
     // Un « bravo » encore affiché ne bloque jamais une aide : le conseil prend sa place.
+    // Un blocage prend aussi la place d'une simple astuce affichée d'elle-même, si l'utilisateur n'est pas dedans.
     function busyFor(tip) {
-      return busy() && !(current && current.rule.level === 'praise' && (tip.rule.level || 'hint') !== 'praise');
+      var lvl = tip.rule.level || 'hint';
+      if (busy() && current && lvl === 'blocker' && (current.rule.level || 'hint') === 'hint' && !bubble.contains(document.activeElement) && !bubble.matches(':hover')) {
+        var prev = current;
+        if (prev.rule.on !== 'ask' && !queue.some(function (q) { return q.rule.id === prev.rule.id; })) queue.push(prev);   // gardée pour plus tard
+        return false;
+      }
+      return busy() && !(current && current.rule.level === 'praise' && lvl !== 'praise');
     }
     var pendingTip = null;
     function speakSoon(tip, isPraise) {

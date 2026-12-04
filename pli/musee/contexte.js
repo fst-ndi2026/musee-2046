@@ -5,7 +5,8 @@
    - #live            : annonce aria-live de chaque cartel qui s'affiche ;
    - #progRoom        : « Salle 3 sur 5 · objet 2 sur 5 » ;
    - html[data-theme] : frost, night ou light ; html.paused : animations en pause (touche P) ;
-   - le défilement lui-même (sens, arrêts).
+   - le défilement lui-même (sens, arrêts, butées en haut et en bas de la page) ;
+   - l'absence de toute action (inactivité).
    Sortie : des événements (type, détail) pour Pli, et l'état de la visite (PliMusee.etat). */
 (function (g) {
   'use strict';
@@ -18,6 +19,8 @@
   var DELAI_VU = 800;          // ms à l'écran pour qu'un cartel compte comme vu (une glissade en affiche en passant)
   var DELAI_SALLE = 600;       // ms dans une salle avant de la considérer comme visitée (une glissade en traverse)
   var FENETRE_HESITATION = 8000, DEMI_TOURS = 4;
+  var DELAI_INACTIF = 30000;   // ms sans aucune action (molette, touche, doigt, clic, défilement) avant de relancer le visiteur
+  var FENETRE_BUTEE = 2500, COUPS_BUTEE = 3;   // gestes contre le haut ou le bas de la page en peu de temps : le visiteur est bloqué
 
   function texte(el, sel) { var e = el && el.querySelector(sel); return e ? e.textContent.replace(/\s+/g, ' ').trim() : ''; }
 
@@ -51,12 +54,13 @@
 
   // Un saut demandé (objet choisi dans le plan, bouton de salle, action de Pli) n'est pas un défilement trop rapide :
   // les objets franchis ne comptent pas comme « passés sans les voir ».
-  var vouluJusqua = 0;
-  function voulu() { vouluJusqua = Date.now() + 6000; }
+  // cible : l'objet choisi (plan, action de Pli), compté vu dès qu'il s'affiche ; null pour un saut de salle.
+  var vouluJusqua = 0, vouluCible = null;
+  function voulu(cible) { vouluJusqua = Date.now() + 6000; vouluCible = cible === undefined ? null : cible; }
   NS.contexte = { demarrer: demarrer, infoSalle: infoSalle, cartel: cartel, voulu: voulu };
 
   function demarrer(h) {
-    var dernierGi = null, tArret = 0, tSouvenir = 0, tEntree = 0, tVu = 0, tSalle = 0, demiTours = [], dernierSens = 0, dernierY = g.scrollY, dernierCartelA = 0;
+    var dernierGi = null, tArret = 0, tInactif = 0, dernierScroll = 0, butee = { sens: 0, coups: [] }, tSouvenir = 0, tEntree = 0, tVu = 0, tSalle = 0, demiTours = [], dernierSens = 0, dernierY = g.scrollY, dernierCartelA = 0;
 
     /* ---- salle, thème, pause ---- */
     function lireSalle() {
@@ -96,7 +100,16 @@
       E.cartel = c; dernierCartelA = Date.now(); demiTours = [];
       clearTimeout(tVu); clearTimeout(tSouvenir);
       // vu seulement s'il reste à l'écran : une glissade vers une salle lointaine en affiche plusieurs en passant
-      tVu = setTimeout(function () { if (E.cartel && gi(E.cartel.r, E.cartel.i) === k) vu(c, k); }, DELAI_VU);
+      // pendant un saut demandé (bouton de salle, objet du plan), le musée glisse et montre des cartels en passant :
+      // un cartel ne compte alors comme vu que si la page s'est arrêtée dessus
+      (function attendre(ms) {
+        tVu = setTimeout(function () {
+          if (!E.cartel || gi(E.cartel.r, E.cartel.i) !== k) return;
+          var calme = Date.now() - dernierScroll;
+          if (Date.now() < vouluJusqua && k !== vouluCible && calme < DELAI_VU) return attendre(DELAI_VU - calme + 50);
+          vu(c, k);
+        }, ms);
+      })(DELAI_VU);
     }
     function vu(c, k) {
       var saut = Date.now() < vouluJusqua; vouluJusqua = 0;
@@ -134,7 +147,7 @@
     /* ---- défilement : arrêts, demi-tours (hésitation) ---- */
     g.addEventListener('scroll', function () {
       var y = g.scrollY, d = y - dernierY;
-      dernierY = y;
+      dernierY = y; dernierScroll = Date.now();
       if (Math.abs(d) < 3) return;
       planifierArret();
       var sens = d > 0 ? 1 : -1, t = Date.now();
@@ -158,5 +171,48 @@
     }
     ['wheel', 'keydown', 'touchstart'].forEach(function (t) { g.addEventListener(t, function (e) { if (!(e.target && e.target.closest && e.target.closest('.pli-root'))) relancerEntree(); }, { passive: true }); });
     relancerEntree();
+
+    /* ---- blocage : le visiteur pousse contre le bas (après la sortie) ou le haut (avant l'entrée) ---- */
+    // La page ne peut plus défiler dans ce sens : chaque geste reste sans effet. Au 3e en 2,5 s, on le signale.
+    function contre(sens) {
+      var bas = g.innerHeight + g.scrollY >= doc.documentElement.scrollHeight - 4, haut = g.scrollY <= 2;
+      if (!(sens > 0 ? bas : haut)) { butee.coups = []; return; }
+      var t = Date.now();
+      if (butee.sens !== sens) butee = { sens: sens, coups: [] };
+      butee.coups = butee.coups.filter(function (x) { return t - x < FENETRE_BUTEE; });
+      butee.coups.push(t);
+      if (butee.coups.length >= COUPS_BUTEE) {
+        butee.coups = [];
+        h.evenement('musee:butee', { sens: sens > 0 ? 'bas' : 'haut', reason: sens > 0 ? 'bas' : 'haut' });
+      }
+    }
+    var dernierToucher = null;
+    function horsPli(e) { return !(e.target && e.target.closest && e.target.closest('.pli-root')); }
+    g.addEventListener('wheel', function (e) { if (horsPli(e) && Math.abs(e.deltaY) > 1) contre(e.deltaY > 0 ? 1 : -1); }, { passive: true });
+    g.addEventListener('keydown', function (e) {
+      if (!horsPli(e)) return;
+      if (/^(ArrowDown|PageDown|End)$/.test(e.key) || (e.key === ' ' && !e.shiftKey)) contre(1);
+      else if (/^(ArrowUp|PageUp|Home)$/.test(e.key) || (e.key === ' ' && e.shiftKey)) contre(-1);
+    });
+    g.addEventListener('touchstart', function (e) { dernierToucher = horsPli(e) && e.touches[0] ? e.touches[0].clientY : null; }, { passive: true });
+    g.addEventListener('touchend', function (e) {
+      var t = e.changedTouches[0];
+      if (dernierToucher !== null && t && Math.abs(t.clientY - dernierToucher) > 30) contre(t.clientY < dernierToucher ? 1 : -1);   // doigt vers le haut = descendre
+      dernierToucher = null;
+    }, { passive: true });
+
+    /* ---- inactivité : 30 s sans rien faire, où que l'on soit ---- */
+    // Le mouvement seul de la souris ne compte pas : on peut lire en la laissant bouger. Pli ouvert : pas de relance.
+    function relancerInactif() {
+      clearTimeout(tInactif);
+      tInactif = setTimeout(function () {
+        var b = doc.querySelector('.pli-bubble');
+        if (doc.hidden || (b && !b.hidden)) return relancerInactif();
+        h.evenement('musee:inactif', { secondes: DELAI_INACTIF / 1000, salle: E.salle, reason: 'inactif' });
+        relancerInactif();
+      }, DELAI_INACTIF);
+    }
+    ['wheel', 'keydown', 'touchstart', 'pointerdown', 'scroll'].forEach(function (t) { g.addEventListener(t, relancerInactif, { passive: true, capture: true }); });
+    relancerInactif();
   }
 })(window);
