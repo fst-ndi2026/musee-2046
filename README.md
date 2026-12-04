@@ -117,5 +117,5 @@ Commandes : souris ou ← → (raquette), clic ou Entrée (lancer), Échap (paus
 Au doigt : glisser à l'horizontale bouge la raquette, à la verticale fait défiler le musée.
 Avec « réduire les animations », pas d'objets 3D ni de tremblements : les éléments s'effacent simplement.
 
-Tout le code est dans `js/casse/` et `css/casse.css` ; il n'est chargé qu'au premier clic sur le bouton.
+Guide pour le jury : [`docs/casse-musee.md`](docs/casse-musee.md). Tout le code est dans `js/casse/` et `css/casse.css` ; il n'est chargé qu'au premier clic sur le bouton.
 Le moteur du musée n'est pas modifié : seulement deux lignes dans `index.html` (une feuille de style, un module).
