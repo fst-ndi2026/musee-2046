@@ -333,7 +333,30 @@ export function createGallery({ scene, mobile, reduce }) {
   framing(innerWidth / innerHeight);
 
   const v = new THREE.Vector3();
-  let lastNow = performance.now(), focusK = -1, lastStation = null, veilT = -1;
+  let lastNow = performance.now(), focusK = -1, lastStation = null, veilT = -1, aimS = null, wasShown = false;
+
+  /* the painting on show lands in the free part of the screen that main.js gives (gs.aim(k), CSS px: beside the cartel,
+     or between the header and the cartel on a narrow screen, never under Pli's bubble): a zoom scales it to fit, a lens
+     shift moves it there. The target eases (Pli's bubble opening or closing), except from one painting to the next. */
+  function frameOn(n, st, gs, camera, W, H, f, now, dt) {
+    const R = gs.aim ? gs.aim(n) : null;
+    let tgt;
+    if (R) {
+      const toX = (x) => x / innerWidth * 2 - 1, toY = (y) => 1 - y / innerHeight * 2;
+      tgt = { cx: (toX(R.l) + toX(R.r)) / 2, cy: (toY(R.t) + toY(R.b)) / 2, w: toX(R.r) - toX(R.l), h: toY(R.t) - toY(R.b) };
+    } else tgt = { cx: st.side * P.aim[0], cy: P.aim[1], w: 0, h: 0 };
+    if (!aimS || aimS.n !== n || reduce) aimS = { n, ...tgt };
+    else { const e = 1 - Math.exp(-dt * 7); for (const key of ['cx', 'cy', 'w', 'h']) aimS[key] += (tgt[key] - aimS[key]) * e; }
+    // the painting's footprint on screen at zoom 1 (its frame, seen at an angle)
+    let l = 9, r = -9, b = 9, t = -9;
+    items[n].corners.forEach((c) => { v.copy(c).project(camera); l = Math.min(l, v.x); r = Math.max(r, v.x); b = Math.min(b, v.y); t = Math.max(t, v.y); });
+    let zoom = 1;
+    if (aimS.w > 0) zoom = clamp(Math.min(aimS.w * 0.94 / (r - l), aimS.h * 0.94 / (t - b)), 0.3, 2.4);
+    zoom = lerp(1, zoom, f);
+    camera.zoom = zoom; camera.updateProjectionMatrix();
+    const cx = (l + r) / 2 * zoom, cy = (t + b) / 2 * zoom;
+    camera.setViewOffset(W, H, (cx - aimS.cx) / 2 * W * f, -(cy - aimS.cy) / 2 * H * f, W, H);
+  }
 
   /* gs: the visit state for room 1 — { t: 'dive' | 'room' | 'pass' | other, d, intro, pos, q }.
      Returns how much of the gallery shows and what the cloud and the camera must do. */
@@ -359,32 +382,32 @@ export function createGallery({ scene, mobile, reduce }) {
     mats.forEach((m) => { m.opacity = pr.g; });
     scene.fog = root.visible ? fog : null;
     let fov = OLD_FOV, s = -1, f = 0, n = -1;
-    camera.clearViewOffset();
+    camera.clearViewOffset(); camera.zoom = 1;
     if (gs.t === 'dive') fov = lerp(OLD_FOV, P.fov, reduce ? (gs.d >= 0.5 ? 1 : 0) : smooth(0.6, 0.92, gs.d));
     if (pr.drive) {
       s = pathParam(gs, pr.cutQ);
       const i = clamp(Math.floor(s + 1), 0, stations.length - 2), t = clamp(s + 1 - i);
       const A = stations[i], Bs = stations[i + 1];
       n = Math.round(s);
-      if (n >= 0 && n < N && gs.t === 'room') f = reduce ? 1 : 1 - smooth(0.06, 0.42, Math.abs(s - n));
+      // the head turn (and the framing) also eases out at the start of the passage: no jump at the room's end
+      if (n >= 0 && n < N) f = reduce ? 1 : 1 - smooth(0.06, 0.42, Math.abs(s - n));
       const st = n >= 0 && n < N ? stations[n + 1] : null;
       camera.position.set(lerp(A.x, Bs.x, t), 0, lerp(A.z, Bs.z, t));
       camera.rotation.set(0, st ? -st.yaw * D2R * f : 0, 0);
       fov = gs.t === 'pass' ? lerp(P.fov, OLD_FOV, smooth(0.1, pr.cutQ, gs.q)) : P.fov;
       camera.fov = fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
-      if (st && f > 0) {
-        // lens shift: the painting lands on its side of the screen (desktop) or in the upper part (mobile)
-        v.copy(items[n].center).project(camera);
-        const ax = st.side * P.aim[0], ay = P.aim[1];
-        camera.setViewOffset(W, H, (v.x - ax) / 2 * W * f, -(v.y - ay) / 2 * H * f, W, H);
-      }
+      if (st && f > 0) frameOn(n, st, gs, camera, W, H, f, now, dt);
+      else aimS = null;
       // reduced motion: no travelling, the stations follow each other through a short fade
       if (reduce) {
-        const key = `${gs.t}:${s}`;
+        const key = String(s);
         if (lastStation !== null && key !== lastStation) veilT = now;
         lastStation = key;
       }
     } else { lastStation = null; }
+    // reduced motion: the gallery itself also comes and goes through the fade (entry from the dive, exit to room 2)
+    if (reduce && root.visible !== wasShown) veilT = now;
+    wasShown = root.visible;
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
     focusK = f > 0.9 ? n : -1;
     // the lights: the painting on show lights up in 300 ms, the others stay in the half-light

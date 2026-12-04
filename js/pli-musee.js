@@ -298,6 +298,8 @@
     if (floor < h - 8 && !big(bands)) { var b2 = make(h - 8); if (big(b2) || !bands.length) { bands = b2; document.documentElement.classList.add('pli-sur-frise'); } }
     if (!bands.length) return;
     var fits = function (bb) { return bands.filter(function (z) { return z.h >= bb.height; })[0]; };
+    // dans la galerie, sur petit écran, la bande au-dessus du cartel est aussi celle du tableau : la feuille se fait compacte
+    if (document.body.classList.contains('galerie') && innerWidth <= 760) { root.setAttribute('data-serre', ''); b = bubbleBox(); }
     var fit = fits(b);
     // trop peu de place : la feuille se fait compacte (le texte et son action ; × et Échap restent)
     if (!fit) { root.setAttribute('data-serre', ''); b = bubbleBox(); fit = fits(b); }

@@ -257,6 +257,8 @@ export function createScene(canvas, { mobile, reduce }) {
   cloud.frustumCulled = false; scene.add(cloud);
   /* mission F: room 1 is a gallery (js/galerie.js); the cloud of room 1 becomes the orrery at the far end */
   const gallery = createGallery({ scene, mobile, reduce });
+  const baseCam = new THREE.Vector3(), camDelta = new THREE.Vector3();
+  let lastGr = { g: 0, drive: false };
 
   function puffTexture() {
     const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
@@ -340,7 +342,14 @@ export function createScene(canvas, { mobile, reduce }) {
     s.uWarpCol.value.set(P.light > 0.5 ? '#2a3f78' : '#dfe8ff');
 
     // the gallery of room 1 takes the camera when it shows; the room-1 cloud hangs at the orrery
-    const gr = gallery.pose(st.gal || { t: 'none' }, camera, vw, vh);
+    baseCam.copy(camera.position);
+    const gr = lastGr = gallery.pose(st.gal || { t: 'none' }, camera, vw, vh);
+    if (gr.drive) {
+      // the visitor walks the corridor: the clouds keep their place on screen (they travel with the eyes), so the
+      // moment the corridor hands the camera back, at the doorway of room 2, nothing jumps
+      camDelta.subVectors(camera.position, baseCam);
+      u.uOffA.value.add(camDelta); u.uOffB.value.add(camDelta);
+    }
     if (gr.g > 0.001) {
       const O = gallery.orrery, sc = 0.16;
       if (z < 1) { u.uOffB.value.lerp(O, gr.g); u.uScB.value = lerp(u.uScB.value, sc, gr.g); }
@@ -364,5 +373,10 @@ export function createScene(canvas, { mobile, reduce }) {
     cloudMat.uniforms.uScale.value = innerHeight * dpr * 0.03;
   }
 
-  return { render, resize, gallery };
+  return {
+    render, resize, gallery,
+    // for the checks: the painting on show, on screen (CSS px), and the camera
+    paintRect: () => gallery.frameRect(camera, innerWidth, innerHeight),
+    cam: () => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw: camera.rotation.y, fov: camera.fov, zoom: camera.zoom, g: lastGr.g, drive: lastGr.drive, off: camera.view && camera.view.enabled ? [camera.view.offsetX, camera.view.offsetY] : [0, 0] })
+  };
 }

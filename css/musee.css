@@ -582,7 +582,9 @@ html.paused *, html.paused *::before, html.paused *::after { animation-play-stat
 
 /* mission F · room 1 in gallery mode: the orrery and the frise on the floor replace the flat mechanic */
 body.galerie .r1 .wheel, body.galerie .r1-years { visibility: hidden !important; }
-@media (min-width: 900px) {
+/* the lintel above the doorway announces the room (and the header says « Salle 1 sur 5 »): the title steps aside,
+   on every screen, and leaves the band above the cartel to the painting (it stays in the page for screen readers) */
+body.galerie .r1 .room-head { opacity: 0; transition: opacity .4s; }
+@media (min-width: 761px) {
   body.galerie.galerie-g .r1 .cartels { right: auto; left: var(--pad); }
-  body.galerie .r1 .room-head { opacity: 0; transition: opacity .4s; }
 }

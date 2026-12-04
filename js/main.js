@@ -501,14 +501,47 @@ function apply(st, yNow) {
   if (reduce) { sceneSt.warp = 0; sceneSt.pal = Math.round(sceneSt.pal); sceneSt.k = Math.round(sceneSt.k); sceneSt.oxA = sceneSt.oxB = 0; }
   // mission F: room 1 is a gallery (only with WebGL; without it the flat version stays)
   sceneSt.gal = st.t === 'dive' ? { t: 'dive', d }
-    : st.t === 'room' && st.r === 1 ? { t: 'room', pos: st.pos, intro: st.intro }
-    : st.t === 'pass' && st.from === 1 ? { t: 'pass', q: st.q } : { t: 'none' };
+    : st.t === 'room' && st.r === 1 ? { t: 'room', pos: st.pos, intro: st.intro, aim: galAim }
+    : st.t === 'pass' && st.from === 1 ? { t: 'pass', q: st.q, aim: galAim } : { t: 'none' };
   if (scene) {
     const on = (st.t === 'dive' && d > 0.62) || (st.t === 'room' && st.r === 1) || (st.t === 'pass' && st.from === 1 && st.q < 0.42);
     document.body.classList.toggle('galerie', on);
     // desktop: the cartel goes to the side opposite the painting (paintings alternate: right wall first)
     if (st.t === 'room' && st.r === 1) document.body.classList.toggle('galerie-g', Math.round(st.pos) % 2 === 0);
   }
+}
+
+/* mission F · where painting k of room 1 must land on screen (CSS px): beside its cartel (wide screens) or in the band
+   between the header and the cartel (narrow screens), and never under Pli's bubble when it is open. */
+const narrowMQ = matchMedia('(max-width: 760px)'), hdEl = $('.hd');
+let aimCache = { k: -1, t: 0, r: null };
+function galAim(k) {
+  const now = performance.now();
+  if (aimCache.k === k && now - aimCache.t < 120) return aimCache.r;
+  const W = innerWidth, H = innerHeight, c = cards[1][k];
+  if (!c) return null;
+  const top = hdEl.getBoundingClientRect().bottom + 10;
+  const bottom = (prog.classList.contains('is-on') ? prog.getBoundingClientRect().top - 30 : H - 10);
+  const cr = c.getBoundingClientRect();
+  let R;
+  if (narrowMQ.matches) R = { l: 10, r: W - 10, t: top, b: Math.min(bottom, cr.top - 10) };
+  else if (k % 2 === 0) R = { l: cr.right + 28, r: W - 28, t: top, b: bottom };   // right wall: the cartel is on the left
+  else R = { l: 28, r: cr.left - 28, t: top, b: bottom };
+  // Pli's bubble (its sheet and the paper hat on it): the painting takes the largest part of the space it leaves free
+  const bub = document.querySelector('.pli-root .pli-bubble:not([hidden])');
+  if (bub) {
+    const rs = ['.pli-sheet', '.pli-sheet-hat'].map((s) => bub.querySelector(s)?.getBoundingClientRect()).filter((x) => x && x.width);
+    if (rs.length) {
+      const B = { l: Math.min(...rs.map((x) => x.left)), r: Math.max(...rs.map((x) => x.right)), t: Math.min(...rs.map((x) => x.top)), b: Math.max(...rs.map((x) => x.bottom)) };
+      if (B.r > R.l && B.l < R.r && B.b > R.t && B.t < R.b) {
+        const score = (z) => Math.max(0, Math.min(z.r - z.l, (z.b - z.t) * 4 / 3));
+        R = [{ ...R, b: B.t - 10 }, { ...R, t: B.b + 10 }, { ...R, r: B.l - 14 }, { ...R, l: B.r + 14 }].sort((a, z) => score(z) - score(a))[0];
+      }
+    }
+  }
+  if (R.r - R.l < 40 || R.b - R.t < 30) R = null;
+  aimCache = { k, t: now, r: R };
+  return R;
 }
 
 function __cardEl(key) { const [r, i] = String(key).split('-').map(Number); return cards[r]?.[i] ?? null; }
@@ -566,6 +599,9 @@ window.__musee = {
   // back on an object (after a simulation, when the window changed size meanwhile)
   toCard(key) { if (cardAt[key] !== undefined) { anim = null; scrollTo(0, cardAt[key]); } },
   get cardAt() { return cardAt; },
+  // mission F: the painting on show in the gallery (CSS px) and the camera, for the checks
+  paint() { return scene && document.body.classList.contains('galerie') ? scene.paintRect() : null; },
+  cam() { return scene ? scene.cam() : null; },
   applyNow() { dispY = scrollY; apply(stateAt(dispY), dispY); appliedY = dispY; },
   // which cartel is really on screen right now (its room and itself fully opaque)
   shown() {
