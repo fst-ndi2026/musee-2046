@@ -170,3 +170,6 @@ html[data-casse="ready"] body, html[data-casse="playing"] body { -webkit-user-se
 
 /* pendant la partie, Pli se retire pour ne pas couvrir les commandes du jeu */
 html[data-casse] .pli-root { display: none !important; }
+
+/* téléphone : la bulle de Pli occupe le bas de l'écran à la sortie ; on remonte le contenu pour que les boutons restent accessibles */
+@media (max-width: 600px) and (min-height: 600px) { #sortie .exit-inner { translate: 0 -22vh; } }

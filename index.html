@@ -10,7 +10,6 @@
 <link rel="stylesheet" href="css/musee.css">
 <link rel="stylesheet" href="css/casse.css">
 <link rel="stylesheet" href="css/secours.css">
-<link rel="stylesheet" href="css/pli-musee.css">
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.min.js", "three/addons/": "./vendor/addons/" } }
 </script>
@@ -467,7 +466,10 @@
 <script type="module" src="js/main.js"></script>
 <script type="module" src="js/casse/index.js"></script>
 <!-- Défi Mascotte : Pli, le coin corné des archives, guide la visite -->
-<script src="vendor/pli/pli.js" defer></script>
-<script src="js/pli-musee.js" defer></script>
+<!-- Pli, la mascotte d'interface (défi « Faire revenir une mascotte d'antan ») : voir pli/README.md -->
+<script defer src="pli/pli.js"></script>
+<script defer src="pli/musee/contexte.js"></script>
+<script defer src="pli/musee/regles.js"></script>
+<script defer src="pli/musee/hote.js"></script>
 </body>
 </html>
