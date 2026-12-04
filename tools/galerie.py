@@ -2,7 +2,7 @@
 
 Usage (serveur lancé : python tools/serve.py) :
     python tools/galerie.py [--url http://127.0.0.1:8765/] [--chrome chemin/chrome.exe] [--skip-shots]
-Captures : captures/galerie/F1-*.png. Sort en erreur si une vérification échoue ou si la console a une erreur.
+Captures : captures/galerie/F1b-*.png (préfixe : variable GALERIE_PREFIXE). Sort en erreur si une vérification échoue ou si la console a une erreur.
 
 Vérifications :
 - sur chaque tableau de la salle 1, à 9 tailles : le tableau est entier à l'écran, sous l'en-tête, au-dessus de la
@@ -21,6 +21,7 @@ OUT = ROOT / 'captures' / 'galerie'
 GL_ARGS = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
 OPEN = "window.__musee && __musee.total > 0"
 STEPS = int(os.environ.get('GALERIE_PAS', 300))
+PRE = os.environ.get('GALERIE_PREFIXE', 'F1b')
 FRAME = 'new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))'
 VIEWS = {
     '1440x900': dict(viewport={'width': 1440, 'height': 900}),
@@ -150,16 +151,16 @@ def run(url, chrome, skip_shots, views=None, parts=None):
                     if k == 0 and not bubble:
                         check(f'[{tag}] titre de salle effacé en mode galerie', L['head'] < 0.05, str(L['head']))
                     if not skip_shots and tag in SHOTS and k in (0, 3):
-                        p.screenshot(path=str(OUT / f'F1-{SHOTS[tag]}-tableau{k + 1}{"-pli" if bubble else ""}.png'))
+                        p.screenshot(path=str(OUT / f'{PRE}-{SHOTS[tag]}-tableau{k + 1}{"-pli" if bubble else ""}.png'))
             # the way in (end of the dive) and the corridor seen from the doorway
             if not skip_shots and tag in SHOTS:
                 segs = p.evaluate('__musee.segs')
                 dive = next(s for s in segs if s['t'] == 'dive')
                 at(p, dive['a'] + 0.97 * (dive['b'] - dive['a']), 400)
-                p.screenshot(path=str(OUT / f'F1-{SHOTS[tag]}-entree.png'))
+                p.screenshot(path=str(OUT / f'{PRE}-{SHOTS[tag]}-entree.png'))
                 pas = next(s for s in segs if s['t'] == 'pass' and s['from'] == 1)
-                at(p, pas['a'] + 0.25 * (pas['b'] - pas['a']), 400)
-                p.screenshot(path=str(OUT / f'F1-{SHOTS[tag]}-sortie-salle2.png'))
+                at(p, pas['a'] + 0.08 * (pas['b'] - pas['a']), 400)      # leaving: the far end, the orrery, the lit doorway
+                p.screenshot(path=str(OUT / f'{PRE}-{SHOTS[tag]}-sortie.png'))
             c.close()
 
         # ---------- continuity: from the end of the dive to room 2, the camera never jumps ----------
@@ -201,7 +202,7 @@ def run(url, chrome, skip_shots, views=None, parts=None):
             if not skip_shots and tag == '1280x800':
                 # a frame in the middle of a walk between two paintings
                 at(p, (p.evaluate("__musee.cardAt['1-1']") + p.evaluate("__musee.cardAt['1-2']")) / 2, 300)
-                p.screenshot(path=str(OUT / 'F1-bureau-1280-marche.png'))
+                p.screenshot(path=str(OUT / f'{PRE}-bureau-1280-marche.png'))
             c.close()
 
         # ---------- reduced motion: no travelling, fades ----------
@@ -220,7 +221,7 @@ def run(url, chrome, skip_shots, views=None, parts=None):
                 L = p.evaluate(LAYOUT_JS, k)
                 check(f'[réduit] tableau {k + 1} à l’arrêt, hors du cartel', bool(L['paint']) and inter(L['paint'], L['card']) == 0)
                 if not skip_shots:
-                    p.screenshot(path=str(OUT / f'F1-reduit-tableau{k + 1}.png'))
+                    p.screenshot(path=str(OUT / f'{PRE}-reduit-tableau{k + 1}.png'))
             c.close()
 
         # ---------- without WebGL: the flat version ----------
@@ -230,7 +231,7 @@ def run(url, chrome, skip_shots, views=None, parts=None):
             flat = p.evaluate("[__musee.scene, document.body.classList.contains('galerie'), getComputedStyle(document.querySelector('.r1 .wheel')).visibility, +getComputedStyle(document.querySelector('.r1 .room-head')).opacity, __musee.shown()]")
             check('[sans WebGL] version plate intacte (roue, titre de salle, pas de galerie)', flat[0] is False and flat[1] is False and flat[2] == 'visible' and flat[3] > 0.9 and flat[4] == '1-0', str(flat))
             if not skip_shots:
-                p.screenshot(path=str(OUT / 'F1-sans-webgl.png'))
+                p.screenshot(path=str(OUT / f'{PRE}-sans-webgl.png'))
             c.close()
         browser.close()
 

@@ -35,7 +35,7 @@ export function createScene(canvas, { mobile, reduce }) {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: !mobile, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: false });
   } catch (e) { return null; }
   if (!renderer.getContext()) return null;
-  const dpr = Math.min(mobile ? 1.5 : 2, devicePixelRatio || 1);
+  const dpr = Math.min(1.5, devicePixelRatio || 1);
   renderer.setPixelRatio(dpr);
   renderer.setSize(innerWidth, innerHeight);
   renderer.toneMapping = THREE.NoToneMapping;
@@ -115,11 +115,11 @@ export function createScene(canvas, { mobile, reduce }) {
     uniforms: {
       uFrom: { value: 0 }, uTo: { value: 0 }, uK: { value: 0 }, uT: { value: 0 },
       uOffA: { value: new THREE.Vector3() }, uOffB: { value: new THREE.Vector3() }, uScA: { value: 1 }, uScB: { value: 1 },
-      uFlash: { value: 0 }, uHere: { value: 0 }, uGrow: { value: 0 }, uDecay: { value: 0 }, uScale: { value: innerHeight * dpr * 0.03 }
+      uFlash: { value: 0 }, uHere: { value: 0 }, uGrow: { value: 0 }, uDecay: { value: 0 }, uInk: { value: 0 }, uScale: { value: innerHeight * dpr * 0.03 }
     },
     vertexShader: `
       attribute vec3 aSph; attribute vec4 aR; attribute float aLag;
-      uniform float uFrom, uTo, uK, uT, uScA, uScB, uFlash, uHere, uGrow, uDecay, uScale;
+      uniform float uFrom, uTo, uK, uT, uScA, uScB, uFlash, uHere, uGrow, uDecay, uScale, uInk;
       uniform vec3 uOffA, uOffB;
       varying vec3 vCol; varying float vA; varying float vSoft;
       const float TAU = 6.2831853;
@@ -244,6 +244,8 @@ export function createScene(canvas, { mobile, reduce }) {
         vec3 p = mix(A, B, k);
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         vCol = mix(cA, cB, k) * (1.0 + uFlash * 0.1);
+        // in the white gallery of room 1 the orrery is drawn in ink (pale points would vanish on white)
+        vCol = mix(vCol, vCol * vec3(0.16, 0.18, 0.24), uInk);
         vSoft = mix(fA, fB, k);
         vA = mix(aA, aB, k) * smoothstep(0.08, 0.6, -mv.z);
         float s = mix(sA, sB, k) * uScale * pow(mix(uScA, uScB, k), 0.55) / max(0.05, -mv.z);
@@ -351,7 +353,7 @@ export function createScene(canvas, { mobile, reduce }) {
       u.uOffA.value.add(camDelta); u.uOffB.value.add(camDelta);
     }
     if (gr.g > 0.001) {
-      const O = gallery.orrery, sc = 0.16;
+      const O = gallery.orrery, sc = 0.2;
       if (z < 1) { u.uOffB.value.lerp(O, gr.g); u.uScB.value = lerp(u.uScB.value, sc, gr.g); }
       else {
         if (st.from === 1) { u.uOffA.value.lerp(O, gr.g); u.uScA.value = lerp(u.uScA.value, sc, gr.g); }
@@ -361,7 +363,9 @@ export function createScene(canvas, { mobile, reduce }) {
     }
     bloom.threshold = lerp(0.55, 1.0, P.light);
     bloom.strength = P.bloom * (1 - P.light) + u.uFlash.value * 0.08;
-    if (gr.g > 0.001) { bloom.strength *= 1 - 0.85 * gr.g; bloom.threshold = lerp(bloom.threshold, 0.95, gr.g); }
+    // the white gallery: (almost) no bloom
+    if (gr.g > 0.001) { bloom.strength *= 1 - 0.97 * gr.g; bloom.threshold = lerp(bloom.threshold, 1.0, gr.g); }
+    u.uInk.value = gr.g;
     composer.render();
   }
 

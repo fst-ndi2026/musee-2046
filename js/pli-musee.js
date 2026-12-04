@@ -243,6 +243,8 @@
         // la zone de Pli et de sa bulle, à gauche ou à droite, en bas de l'écran
         var L = overlap(c, { left: 0, right: zone, top: h - 340, bottom: h }), R = overlap(c, { left: w - zone, right: w, top: h - 340, bottom: h });
         s = L < R ? 0 : 1;
+        // dans la galerie blanche (grand écran), le tableau occupe le côté opposé au cartel : Pli se tient sous le cartel
+        if (document.body.classList.contains('galerie') && w > 760) s = (c.left + c.right) / 2 < w / 2 ? 0 : 1;
       }
       // un peu en retrait du bord : ses bras, quand il se tourne, ne sortent pas de l'écran
       var lw = (root.querySelector('.pli-launcher') || {}).offsetWidth || 68, room = Math.max(1, document.documentElement.clientWidth - lw);

@@ -539,6 +539,14 @@ function galAim(k) {
       }
     }
   }
+  // Pli himself (its launcher, at the foot of the screen): the work stays above it when they meet
+  const la = document.querySelector('.pli-root .pli-launcher')?.getBoundingClientRect();
+  if (la && la.width && la.right > R.l && la.left < R.r && la.top < R.b) R.b = Math.max(R.t + 30, la.top - 10);
+  // F1b: the work takes ~45 % of the width on a wide screen, ~70 % on a narrow one; it sits towards the left of its
+  // free space, which leaves room on its right for the wall label (painted on the wall, in 3D)
+  const maxW = W * (narrowMQ.matches ? 0.72 : 0.46), extra = R.r - R.l - maxW;
+  if (extra > 0) { R.l += extra * (narrowMQ.matches ? 0.3 : 0.12); R.r = R.l + maxW; }
+  if (!narrowMQ.matches && !bub) { R.t += H * 0.04; R.b -= H * 0.01; }   // air above and below the work
   if (R.r - R.l < 40 || R.b - R.t < 30) R = null;
   aimCache = { k, t: now, r: R };
   return R;
