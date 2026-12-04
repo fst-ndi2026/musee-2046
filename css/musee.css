@@ -666,3 +666,31 @@ body.galerie.galerie-sombre :focus-visible { outline-color: #ecebe7; }
   body.galerie.galerie-g :is(.r1, .r2, .r3) .cartels { right: auto; left: var(--pad); }
   body.galerie:not(.galerie-g) :is(.r2, .r3) .cartels { left: auto; right: var(--pad); }
 }
+
+/* mission F3 · the future without walls: rooms 4 and 5 keep their own cartels (augmented-reality glass, torn memories),
+   set beside the work like the others; their flat mechanics step aside */
+body.galerie :is(.r4, .r5) .room-head { opacity: 0; transition: opacity .4s; }
+body.galerie :is(.r4 .tree, .r5-year) { visibility: hidden !important; }
+body.galerie :is(.r4, .r5) .cartels { top: calc(var(--hd-h) + 2vh); bottom: var(--safe-bot); left: auto; right: var(--pad); width: clamp(280px, 30vw, 380px); transform: none !important; translate: none; perspective: none; }
+body.galerie :is(.r4, .r5) .cartel { align-self: center; }
+body.galerie .r5 .cartel { transform: none !important; }
+@media (min-width: 761px) {
+  body.galerie.galerie-g :is(.r4, .r5) .cartels { left: var(--pad); right: auto; }
+}
+@media (max-width: 760px) {
+  body.galerie :is(.r4, .r5) .cartels { top: auto; left: var(--pad); right: var(--pad); width: auto; bottom: var(--c-bot); }
+  body.galerie :is(.r4, .r5) .cartel { --cmax: 38dvh; align-self: end; }
+}
+
+/* « Ce que vous avez traversé », at the exit */
+.traverse { width: min(620px, 88vw); text-align: left; }
+.traverse summary { cursor: pointer; justify-self: center; text-align: center; font-weight: 600; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; list-style: none; }
+.traverse summary::-webkit-details-marker { display: none; }
+.traverse summary::after { content: "▾"; font-size: .9em; transition: transform .2s; }
+.traverse[open] summary::after { transform: rotate(180deg); }
+.traverse-list { list-style: none; margin: 8px 0 0; padding: 0; max-height: min(42vh, 420px); overflow-y: auto; overscroll-behavior: contain; display: grid; gap: 2px; }
+.tv-item { width: 100%; display: grid; grid-template-columns: 64px 3.2em minmax(0, 1fr); align-items: center; gap: 12px; min-height: 48px; padding: 4px 8px; border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.tv-item:hover { background: rgba(0, 0, 0, .05); }
+.tv-item img { width: 64px; height: 40px; object-fit: cover; border-radius: 3px; background: #fff; }
+.tv-year { font-weight: 600; font-variant-numeric: tabular-nums; }
+.tv-title { min-width: 0; overflow-wrap: anywhere; }

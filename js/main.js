@@ -86,6 +86,30 @@ function buildFrise() {
   });
 }
 
+/* ---------- « Ce que vous avez traversé »: every news of the visit (image, year, title), at the exit ---------- */
+function buildTraverse() {
+  const list = $('#traverseList');
+  if (!list) return;
+  cards.forEach((l, r) => l.forEach((c, i) => {
+    if (!r) return;
+    const img = c.querySelector('.c-fig img'), title = (c.querySelector('h3')?.textContent || '').replace(/\s*\(titre effacé\)/, '').trim();
+    const li = document.createElement('li'), b = document.createElement('button');
+    b.type = 'button'; b.className = 'tv-item'; b.dataset.card = `${r}-${i}`;
+    b.innerHTML = `<img src="${img?.getAttribute('src') || ''}" alt="" width="64" height="40" loading="lazy" decoding="async"><span class="tv-year">${Math.floor(+c.dataset.year)}</span><span class="tv-title"></span>`;
+    b.querySelector('.tv-title').textContent = title || '…';
+    li.append(b); list.append(li);
+  }));
+  list.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-card]'); if (!b) return;
+    anim = null; scrollTo(0, cardAt[b.dataset.card]);
+  });
+  // « Passer la visite »: straight to the exit, the list open
+  $$('[data-traverse]').forEach((a) => a.addEventListener('click', (e) => {
+    e.preventDefault(); anim = null; scrollTo(0, total);
+    const d = $('#traverse'); d.open = true; setTimeout(() => d.querySelector('summary').focus(), 60);
+  }));
+}
+
 /* ---------- the medium of each era: decorative chrome around the same content (aria-hidden) ---------- */
 function decorateCartels() {
   const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
@@ -108,6 +132,7 @@ function decorateCartels() {
 
 buildFrise();
 paintIcons();
+buildTraverse();
 decorateCartels();
 
 /* ---------- WebGL (optional) ---------- */
@@ -417,9 +442,8 @@ function apply(st, yNow) {
   if (st.t === 'dive') setFly('2006', 'Salle 1 · Le monde se connecte', clamp((d - 0.18) / 0.74), `rgba(10, 22, 52, ${(0.35 + 0.6 * smooth(0.3, 0.6, d)).toFixed(2)})`);
   else if (st.t === 'pass') {
     const R = ROOMS[st.to], fills = [null, null, 'rgba(14,16,22,.92)', 'rgba(70,24,4,.92)', 'rgba(16,70,40,.9)', 'rgba(235,235,230,.95)'];
-    // in the gallery the doors carry the rooms' names: no flying year between rooms 1, 2, 3; after the present wall it
-    // comes once the wall has broken
-    const k = !scene ? clamp((st.q - 0.04) / 0.9) : st.from <= 2 ? 0 : clamp((st.q - 0.5) / 0.46);
+    // in the gallery the walk itself carries the passage (doors, the broken wall): no flying year over it
+    const k = !scene ? clamp((st.q - 0.04) / 0.9) : 0;
     if (k > 0) setFly(String(R.from), `Salle ${st.to} · ${R.name} · ${R.from} → ${R.to}`, k, fills[st.to]); else setFly('', '', 0);
   } else setFly('', '', 0);
 
@@ -501,20 +525,22 @@ function apply(st, yNow) {
     if (st.from === 3) sceneSt.here = 1 - smooth(0.2, 0.7, st.q);
     if (st.to === 5) sceneSt.decay = 0.15 * smooth(0.5, 1, st.q);
   } else { sceneSt.from = sceneSt.to = 5; sceneSt.oxA = sceneSt.oxB = -0.06; sceneSt.pal = st.t === 'out' ? 5 + smooth(0.2, 0.8, st.q) : 6; sceneSt.decay = st.t === 'out' ? lerp(decay || 0.9, 1, st.q) : 1; }
+  if (scene && st.t === 'pass') sceneSt.warp = 0;   // walking through the gallery: no speed streaks
   if (reduce) { sceneSt.warp = 0; sceneSt.pal = Math.round(sceneSt.pal); sceneSt.k = Math.round(sceneSt.k); sceneSt.oxA = sceneSt.oxB = 0; }
   // mission F: room 1 is a gallery (only with WebGL; without it the flat version stays)
   sceneSt.gal = st.t === 'dive' ? { t: 'dive', d }
-    : st.t === 'room' && st.r <= 3 ? { t: 'room', r: st.r, pos: st.pos, intro: st.intro, aim: galAim }
-    : st.t === 'pass' && st.from <= 3 ? { t: 'pass', from: st.from, q: st.q, aim: galAim } : { t: 'none' };
+    : st.t === 'room' ? { t: 'room', r: st.r, pos: st.pos, intro: st.intro, aim: galAim }
+    : st.t === 'pass' ? { t: 'pass', from: st.from, q: st.q, aim: galAim }
+    : st.t === 'out' ? { t: 'out', q: st.q } : { t: 'none' };
   if (scene) {
-    // F2: rooms 1 → 3 are one gallery, up to the present wall (it breaks on the way to room 4)
-    const on = (st.t === 'dive' && d > 0.62) || (st.t === 'room' && st.r <= 3) || (st.t === 'pass' && st.from <= 2) || (st.t === 'pass' && st.from === 3 && st.q < 0.45);
+    // F2–F3: one walk from room 1 to room 5 (past in corridors, the present wall breaks, the future without walls)
+    const on = (st.t === 'dive' && d > 0.62) || st.t === 'room' || st.t === 'pass' || (st.t === 'out' && st.q < 0.5);
     document.body.classList.toggle('galerie', on);
-    // the projection room is dark: the interface turns light there
-    const sombre = (st.t === 'room' && st.r === 2) || (st.t === 'pass' && ((st.from === 1 && st.q >= 0.75) || (st.from === 2 && st.q < 0.75)));
+    // the projection room and the night garden are dark: the interface turns light there
+    const sombre = (st.t === 'room' && (st.r === 2 || st.r === 4)) || (st.t === 'pass' && ((st.from === 1 && st.q >= 0.75) || (st.from === 2 && st.q < 0.75) || (st.from === 3 && st.q >= 0.45) || (st.from === 4 && st.q < 0.5)));
     document.body.classList.toggle('galerie-sombre', on && sombre);
     // desktop: the cartel goes to the side opposite the work (works alternate: right wall first)
-    if (st.t === 'room' && st.r <= 3) document.body.classList.toggle('galerie-g', Math.round(st.pos) % 2 === 0);
+    if (st.t === 'room') document.body.classList.toggle('galerie-g', Math.round(st.pos) % 2 === 0);
   }
 }
 

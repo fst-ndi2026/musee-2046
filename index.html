@@ -17,6 +17,7 @@
 <body>
 <script src="js/secours.js"></script>
 <a class="skip" href="#salle-1" data-go="1">Aller directement à la salle 1</a>
+<a class="skip" href="#traverse" data-traverse>Passer la visite</a>
 
 <canvas id="gl" aria-hidden="true"></canvas>
 <div class="bars" aria-hidden="true"><div class="bar bar-top"></div><div class="bar bar-bot"></div></div>
@@ -376,6 +377,10 @@
     <div class="exit-inner">
       <h2 id="tSortie" tabindex="-1">Vos souvenirs du futur se sont effacés. <span>Il vous reste à le construire.</span></h2>
       <div class="exit-frise" id="exitFrise" aria-hidden="true"></div>
+      <details class="traverse" id="traverse">
+        <summary>Ce que vous avez traversé</summary>
+        <ol class="traverse-list" id="traverseList"></ol>
+      </details>
       <div class="exit-actions">
         <button class="btn btn-back" type="button" data-go="0">Revenir à l'entrée</button>
         <a class="btn btn-casse" href="casse/">Casser le musée</a>

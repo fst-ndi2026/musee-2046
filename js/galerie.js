@@ -11,6 +11,7 @@ const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const lerp = (a, b, t) => a + (b - a) * t;
 const D2R = Math.PI / 180;
+const lerpAngle = (a, b, t) => { let d = (b - a) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return a + d * t; };
 let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
 /* the space, in metres. The eye is at y = 0 (1.6 m above the floor), the gallery runs towards -z. */
@@ -226,13 +227,13 @@ function yearTexture(text, major, ink = '#4b4842') {
 }
 
 /* load an image of the cartel (WebP or SVG) into a texture ≤ 1024 px, in its own format */
-function pictureTexture(src, ratio) {
+function pictureTexture(src, ratio, bg = '#ffffff') {
   const w = ratio >= 1 ? 1024 : Math.round(1024 * ratio), h = ratio >= 1 ? Math.round(1024 / ratio) : 1024;
   const [c, x] = canvas(w, h);
   x.fillStyle = '#efeeea'; x.fillRect(0, 0, w, h);
   const t = tex(c, { aniso: 8 });
   const img = new Image(); img.decoding = 'async';
-  img.onload = () => { x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h); x.drawImage(img, 0, 0, w, h); t.needsUpdate = true; };
+  img.onload = () => { x.fillStyle = bg; x.fillRect(0, 0, w, h); x.drawImage(img, 0, 0, w, h); t.needsUpdate = true; };
   img.src = src;
   return t;
 }
@@ -646,10 +647,123 @@ export function createGallery({ scene, mobile, reduce }) {
     const c = edge ? [0.16, 0.16, 0.17] : accent ? [1, 0.7, 0.48] : [0.93, 0.93, 0.92];
     return { p: [x, y, r3.wall + 0.06], c, d: rnd() * 0.25 };
   }, 83);
-  const beyond = new THREE.Group(); beyond.visible = false; scene.add(beyond);
-  const dotMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#dfe6ff'), transparent: true, opacity: 0, fog: false, depthWrite: false });
+  const dotMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#dfe6ff'), transparent: true, opacity: 0, depthWrite: false });
   const dotGeo = new THREE.PlaneGeometry(0.05, 0.05);
-  for (let zz = r3.wall - 0.6; zz > r3.wall - 40; zz -= 0.5) { const d = add(dotGeo, dotMat, LX, FLOOR, zz, beyond); d.rotation.x = -Math.PI / 2; }
+
+  /* ===== the future: a museum without walls, beyond the broken wall (rooms 4 and 5) ===== */
+  const future = new THREE.Group(); future.visible = false; scene.add(future);
+  const FM = (o, op = 1) => new THREE.MeshBasicMaterial({ transparent: op < 1, opacity: op, ...o });
+  const C4 = new THREE.Vector3(0, 0.5, r3.wall - 25);                 // the tree of light, centre of the spiral
+  const Z5 = r3.wall - 46;                                             // where the fog begins
+  const futureCards = (r) => [...document.querySelectorAll(`.r${r} .cartels > .cartel`)];
+  R[4] = { r: 4, items: [], sculpt: C4, start: r3.wall, end: Z5 };
+  R[5] = { r: 5, items: [], start: Z5, sculpt: new THREE.Vector3(0, 0.8, Z5 - 22) };
+  const DAMAGE = [0, 0.05, 0.6, 0.86];   // 2038, 2041: readable · 2043: badly damaged · 2046: almost gone (rule of room 5)
+  futureCards(4).forEach((c, k) => {
+    const img = c.querySelector('.c-fig img'), ratio = img ? (+img.getAttribute('width') || 16) / (+img.getAttribute('height') || 10) : 1.6;
+    const pw = 1.7, ph = pw / ratio, ow = pw + 0.28, oh = ph + 0.28;
+    const ang = (25 + k * 82) * D2R, rad = 5.4 - k * 0.45, y = -0.25 + k * 0.3;
+    R[4].items.push({ r: 4, k, kind: 'glass', ang, rad, pos: new THREE.Vector3(C4.x + Math.sin(ang) * rad, y, C4.z + Math.cos(ang) * rad), ratio, pw, ph, ow, oh, src: img?.getAttribute('src'), light: 0 });
+  });
+  futureCards(5).forEach((c, k) => {
+    const img = c.querySelector('.c-fig img'), ratio = img ? (+img.getAttribute('width') || 16) / (+img.getAttribute('height') || 10) : 1.6;
+    const pw = 1.6, ph = pw / ratio, ow = pw + 0.36, oh = ph + 0.5;
+    const side = k % 2 === 0 ? 1 : -1;
+    R[5].items.push({ r: 5, k, kind: 'fragment', side, pos: new THREE.Vector3(side * 1.3, -0.1 + (k % 2) * 0.35, Z5 - 6 - k * 6.5), ratio, pw, ph, ow, oh, src: img?.getAttribute('src'), damage: DAMAGE[k] ?? 0.9, year: c.dataset.year, light: 0 });
+  });
+  R[5].end = R[5].items[R[5].items.length - 1].pos.z - 8;
+  items.push(...R[4].items, ...R[5].items);
+
+  // the glass floor: a mint grid on dark glass, lost at the horizon (it lets the night show through), then breaking up
+  const glassMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: { uCam: { value: new THREE.Vector3() }, uZ5: { value: Z5 }, uOp: { value: 1 } },
+    vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `uniform vec3 uCam; uniform float uZ5, uOp; varying vec3 vW;
+      float line(float x, float w){ float f = abs(fract(x) - 0.5); return smoothstep(0.5 - w, 0.5, f); }
+      void main(){
+        vec2 p = vW.xz; float d = distance(p, uCam.xz);
+        float g = max(line(p.x + 0.5, 0.012), line(p.y + 0.5, 0.012));
+        float g5 = max(line(p.x * 0.2 + 0.5, 0.006), line(p.y * 0.2 + 0.5, 0.006));
+        float far = 1.0 - smoothstep(14.0, 60.0, d);
+        float near5 = 1.0 - smoothstep(uZ5 + 4.0, uZ5 - 10.0, vW.z);          // into the fog, the floor comes apart
+        vec3 col = mix(vec3(0.03, 0.12, 0.1), vec3(0.75, 1.0, 0.86), g * 0.8 + g5 * 0.4);
+        float a = (0.42 + 0.5 * g + 0.3 * g5) * far * near5 * uOp;
+        gl_FragColor = vec4(col, a); }`
+  });
+  const glass = add(new THREE.PlaneGeometry(160, 160), glassMat, C4.x, FLOOR, C4.z - 20, future); glass.rotation.x = -Math.PI / 2; glass.renderOrder = 1;
+  // a soft mint pool of light under the tree
+  const pool4 = add(new THREE.PlaneGeometry(9, 9), FM({ map: blotRound, color: new THREE.Color('#9dffcf'), blending: THREE.AdditiveBlending, depthWrite: false }, 0.35), C4.x, FLOOR + 0.01, C4.z, future);
+  pool4.rotation.x = -Math.PI / 2; pool4.renderOrder = 2;
+
+  // the glass panels (the « augmented reality » cartels), facing out of the spiral; the picture floats in the glass
+  R[4].items.forEach((it) => {
+    const g = new THREE.Group(); g.position.copy(it.pos); g.rotation.y = it.ang; future.add(g); it.group = g;
+    it.haloMat = FM({ map: blotRound, color: new THREE.Color('#7dffc4'), blending: THREE.AdditiveBlending, depthWrite: false }, 0.25);
+    add(new THREE.PlaneGeometry(it.ow * 2, it.oh * 2.2), it.haloMat, 0, 0, -0.03, g).renderOrder = 2;
+    add(new THREE.PlaneGeometry(it.ow, it.oh), FM({ color: new THREE.Color('#a8f0d4'), depthWrite: false, side: THREE.DoubleSide }, 0.13), 0, 0, 0, g).renderOrder = 3;
+    const edge = FM({ color: new THREE.Color('#d8ffe9') }), e = 0.012;
+    [[0, it.oh / 2, it.ow, e], [0, -it.oh / 2, it.ow, e], [-it.ow / 2, 0, e, it.oh], [it.ow / 2, 0, e, it.oh]].forEach(([x, y, w, h]) => add(new THREE.BoxGeometry(w, h, 0.02), edge, x, y, 0, g));
+    // the corner marks of the glasses
+    [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(([sx, sy]) => {
+      add(new THREE.PlaneGeometry(0.14, 0.02), edge, sx * (it.ow / 2 - 0.1), sy * (it.oh / 2 - 0.06), 0.012, g);
+      add(new THREE.PlaneGeometry(0.02, 0.14), edge, sx * (it.ow / 2 - 0.06), sy * (it.oh / 2 - 0.1), 0.012, g);
+    });
+    it.picMat = FM({ map: pictureTexture(it.src, it.ratio, '#0d2a21'), depthWrite: false }, 0.94);
+    add(new THREE.PlaneGeometry(it.pw, it.ph), it.picMat, 0, 0, 0.01, g).renderOrder = 4;
+  });
+
+  // the fog room: dust where the floor was, torn fragments of memory drifting
+  const dustN = mobile ? 2500 : 5000, dpos = new Float32Array(dustN * 3);
+  seed = 97;
+  for (let i = 0; i < dustN; i++) dpos.set([(rnd() - 0.5) * 16, FLOOR + rnd() * rnd() * 2.5, Z5 + 6 - rnd() * 44], i * 3);
+  const dustGeo = new THREE.BufferGeometry(); dustGeo.setAttribute('position', new THREE.BufferAttribute(dpos, 3));
+  const dustMat = new THREE.PointsMaterial({ color: new THREE.Color('#9aa0a8'), size: 0.035, transparent: true, opacity: 0.7, depthWrite: false });
+  const dust = new THREE.Points(dustGeo, dustMat); future.add(dust);
+  function fragmentTexture(it) {
+    const W = 1024, H = Math.round(W * it.oh / it.ow), [c, x] = canvas(W, H), t = tex(c, { aniso: 8 });
+    seed = 140 + it.k * 7;
+    // a torn sheet: jagged outline
+    const pts = [], jag = (n, f) => { for (let i = 0; i <= n; i++) pts.push(f(i / n, (rnd() - 0.5) * 18)); };
+    jag(24, (u, j) => [16 + u * (W - 32), 16 + j]); jag(14, (u, j) => [W - 16 + j, 16 + u * (H - 32)]);
+    jag(24, (u, j) => [W - 16 - u * (W - 32), H - 16 + j]); jag(14, (u, j) => [16 + j, H - 16 - u * (H - 32)]);
+    const draw = (img) => {
+      x.clearRect(0, 0, W, H);
+      x.save(); x.beginPath(); pts.forEach(([px, py], i) => (i ? x.lineTo(px, py) : x.moveTo(px, py))); x.closePath(); x.clip();
+      x.fillStyle = '#f7f5f0'; x.fillRect(0, 0, W, H);
+      const m = 0.09 * W, iw = W - 2 * m, ih = iw / it.ratio;
+      if (img) { x.globalAlpha = 1 - it.damage * 0.5; x.drawImage(img, m, m, iw, ih); x.globalAlpha = 1; }
+      x.fillStyle = '#4d535e'; x.font = `600 ${Math.round(H * 0.07)}px ${FONT}`; x.textBaseline = 'middle';
+      x.fillText(String(Math.floor(+it.year)), m, m + ih + (H - m - ih) / 2);
+      x.restore();
+      // the memory wears away: holes, a wash of white
+      x.globalCompositeOperation = 'destination-out';
+      seed = 190 + it.k;
+      for (let i = 0; i < it.damage * 90; i++) {
+        const cx = rnd() * W, cy = rnd() * H, r = 20 + rnd() * 120 * it.damage, gr = x.createRadialGradient(cx, cy, 0, cx, cy, r);
+        stops(gr, [[0, 'rgba(0,0,0,.9)'], [1, 'rgba(0,0,0,0)']]); x.fillStyle = gr; x.fillRect(cx - r, cy - r, 2 * r, 2 * r);
+      }
+      x.globalCompositeOperation = 'source-over';
+      if (it.damage > 0.3) { x.fillStyle = `rgba(250,250,250,${(it.damage * 0.55).toFixed(2)})`; x.globalCompositeOperation = 'source-atop'; x.fillRect(0, 0, W, H); x.globalCompositeOperation = 'source-over'; }
+      t.needsUpdate = true;
+    };
+    draw(null);
+    if (it.src) { const img = new Image(); img.decoding = 'async'; img.onload = () => draw(img); img.src = it.src; }
+    return t;
+  }
+  R[5].items.forEach((it) => {
+    const g = new THREE.Group(); g.position.copy(it.pos); g.rotation.set(0, -it.side * 0.12, (it.k % 2 ? 1 : -1) * 0.03); future.add(g); it.group = g;
+    it.base = it.pos.clone();
+    it.haloMat = FM({ map: blot, color: new THREE.Color('#6b707a'), depthWrite: false }, 0.12);
+    add(new THREE.PlaneGeometry(it.ow * 1.2, it.oh * 1.2), it.haloMat, 0.04, -0.06, -0.02, g).renderOrder = 2;
+    it.picMat = FM({ map: fragmentTexture(it), transparent: true, depthWrite: false, side: THREE.DoubleSide }, 1);
+    add(new THREE.PlaneGeometry(it.ow, it.oh), it.picMat, 0, 0, 0, g).renderOrder = 3;
+  });
+  future.updateMatrixWorld(true);
+  const cornersOf = (it) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => it.group.localToWorld(new THREE.Vector3(a * it.ow / 2, b * it.oh / 2, 0.01)));
+  [...R[4].items, ...R[5].items].forEach((it) => { it.corners = cornersOf(it); });
+  // the time line goes on, dotted, through the future
+  for (let zz = r3.wall - 0.6; zz > R[5].end; zz -= 0.5) { const d = add(dotGeo, dotMat, LX, FLOOR + 0.004, zz, future); d.rotation.x = -Math.PI / 2; }
 
   /* the reduced-motion cross-fade, and the white flash into the gallery: a veil in front of everything */
   const veilMat = new THREE.ShaderMaterial({
@@ -661,10 +775,10 @@ export function createGallery({ scene, mobile, reduce }) {
 
   // the haze of each room (pale in the white rooms, dark in the projection room), mixed at the doors
   const fog = new THREE.FogExp2(new THREE.Color('#e7e5e0'), 0.02);
-  const FOGS = { 1: [new THREE.Color('#e7e5e0'), 0.02], 2: [new THREE.Color('#0c0d11'), 0.03], 3: [new THREE.Color('#eef1f4'), 0.018] };
+  const FOGS = { 1: [new THREE.Color('#e7e5e0'), 0.02], 2: [new THREE.Color('#0c0d11'), 0.03], 3: [new THREE.Color('#eef1f4'), 0.018], 4: [new THREE.Color('#1d4537'), 0.016], 5: [new THREE.Color('#e9eaec'), 0.05] };
 
   /* ----- the walk: a line of stops (nodes) through the three rooms ----- */
-  let P = null, nodes = [];
+  let P = null, nodes = [], futFirst = 1e9;
   function framing(aspect) {
     P = mobile
       ? { fov: 60, theta: 78, yaw: 74, fracH: 0.25, fracW: 0.74, aim: [-0.08, 0.45] }
@@ -694,7 +808,25 @@ export function createGallery({ scene, mobile, reduce }) {
         room.endNode = nodes.length; nodes.push({ x: ex, z: S.z + dz, yaw: -Math.atan2(ex - S.x, dz) / D2R * 0.8 });
       }
     }
-    r3.beyondNode = nodes.length; nodes.push({ x: 0, z: r3.wall - 7, yaw: 0 });
+    // the future: beyond the broken wall, around the tree of light (each stop faces its panel), then into the fog
+    const R4 = R[4], R5 = R[5];
+    const frontal = (it) => Math.max(it.oh / (P.fracH * 2 * tv), it.ow / (P.fracW * 2 * th));
+    R4.doorNode = r3.beyondNode = nodes.length; nodes.push({ x: 0, z: r3.wall - 7, yaw: 0, fut: true });
+    R4.firstNode = nodes.length;
+    R4.items.forEach((it) => {
+      const d = frontal(it) * 1.15, rr = it.rad + d;
+      nodes.push({ x: C4.x + Math.sin(it.ang) * rr, z: C4.z + Math.cos(it.ang) * rr, head: it.ang, it, side: it.k % 2 === 0 ? 1 : -1, fut: true });
+    });
+    R4.lastNode = nodes.length - 1;
+    R5.doorNode = nodes.length; nodes.push({ x: 0, z: Z5 + 2, yaw: 0, fut: true });
+    R5.firstNode = nodes.length;
+    R5.items.forEach((it) => {
+      const d = frontal(it), x = it.pos.x * 0.45, z = it.pos.z + d;
+      nodes.push({ x, z, head: Math.atan2(-(it.pos.x - x), -(it.pos.z - z)), it, side: it.side, fut: true });
+    });
+    R5.lastNode = nodes.length - 1;
+    R5.endNode = nodes.length; nodes.push({ x: 0, z: R5.items[R5.items.length - 1].pos.z - 5, yaw: 0, fut: true });
+    futFirst = R4.doorNode;
   }
   framing(innerWidth / innerHeight);
 
@@ -724,12 +856,12 @@ export function createGallery({ scene, mobile, reduce }) {
 
   /* gs: { t: 'dive' | 'room' | 'pass' | other, r, from, d, intro, pos, q }. g: how much the clouds hang as the rooms'
      works; drive: the gallery holds the camera. */
-  const CUT3 = reduce ? 0.5 : 0.8;
   function presence(gs) {
     if (gs.t === 'dive') return { g: reduce ? (gs.d >= 0.5 ? 1 : 0) : smooth(0.62, 0.9, gs.d), drive: false };
-    if (gs.t === 'room' && gs.r <= 3) return { g: 1, drive: true };
-    if (gs.t === 'pass' && gs.from <= 2) return { g: 1, drive: true };
-    if (gs.t === 'pass' && gs.from === 3) return { g: reduce ? (gs.q < 0.5 ? 1 : 0) : 1 - smooth(0.35, 0.8, gs.q), drive: gs.q < CUT3 };
+    if (gs.t === 'room' && gs.r <= 5) return { g: 1, drive: true };
+    if (gs.t === 'pass' && gs.from <= 4) return { g: 1, drive: true };
+    // leaving room 5: everything goes white, then the exit (the scene takes the camera back under the white)
+    if (gs.t === 'out') return { g: gs.q < 0.5 ? 1 : 0, drive: gs.q < 0.5 };
     return { g: 0, drive: false };
   }
   // where the visitor is along the line of nodes
@@ -744,7 +876,9 @@ export function createGallery({ scene, mobile, reduce }) {
       if (reduce) return gs.q < 0.5 ? room.endNode : next.doorNode;
       return gs.q < 0.5 ? lerp(room.lastNode, room.endNode, smooth(0, 0.5, gs.q)) : lerp(room.endNode, next.doorNode, smooth(0.5, 1, gs.q));
     }
-    if (gs.t === 'pass' && gs.from === 3) return reduce ? r3.lastNode : lerp(r3.lastNode, r3.beyondNode, smooth(0.3, CUT3, gs.q));
+    if (gs.t === 'pass' && gs.from === 3) return reduce ? (gs.q < 0.5 ? r3.lastNode : R[4].doorNode) : lerp(r3.lastNode, R[4].doorNode, smooth(0.3, 0.95, gs.q));
+    if (gs.t === 'pass' && gs.from === 4) return reduce ? (gs.q < 0.5 ? R[4].lastNode : R[5].doorNode) : lerp(R[4].lastNode, R[5].doorNode, smooth(0, 1, gs.q));
+    if (gs.t === 'out') return reduce ? R[5].lastNode : lerp(R[5].lastNode, R[5].endNode, smooth(0, 0.5, gs.q));
     return 0;
   }
 
@@ -761,10 +895,18 @@ export function createGallery({ scene, mobile, reduce }) {
       const A = nodes[i], B = nodes[i + 1];
       const n = Math.round(u); nodeAt = nodes[n];
       if (nodeAt.yaw || nodeAt.it) f = reduce ? 1 : 1 - smooth(0.06, 0.42, Math.abs(u - n));
+      if (reduce && nodeAt.fut && !nodeAt.it) f = 0;
       const te = reduce ? t : smooth(0, 1, t) * 0.35 + t * 0.65;
       camera.position.set(lerp(A.x, B.x, te), 0, lerp(A.z, B.z, te));
-      camera.rotation.set(0, -nodeAt.yaw * D2R * f, 0);
-      fov = gs.t === 'pass' && gs.from === 3 ? lerp(P.fov, OLD_FOV, smooth(0.3, CUT3, gs.q)) : P.fov;
+      let base = 0;
+      if (u > futFirst - 0.6) {
+        const at = (w) => { const j = clamp(Math.floor(w), 0, nodes.length - 2), s2 = clamp(w - j), e2 = smooth(0, 1, s2) * 0.35 + s2 * 0.65; return [lerp(nodes[j].x, nodes[j + 1].x, e2), lerp(nodes[j].z, nodes[j + 1].z, e2)]; };
+        const a = at(u), b = at(Math.min(nodes.length - 1, u + 0.6));
+        if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 1e-3) base = lerpAngle(0, Math.atan2(-(b[0] - a[0]), -(b[1] - a[1])), smooth(futFirst - 0.6, futFirst, u));
+      }
+      const head = nodeAt.head ?? -nodeAt.yaw * D2R;
+      camera.rotation.set(0, lerpAngle(base, head, f), 0);
+      fov = P.fov;
       camera.fov = fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
       if (nodeAt.it && f > 0) frameOn(nodeAt.it, nodeAt, gs, camera, W, H, f, dt);
       else aimS = null;
@@ -772,22 +914,28 @@ export function createGallery({ scene, mobile, reduce }) {
     } else lastKey = null;
     // the gallery shows while it holds the camera (and from the white flash at the end of the dive); once the visitor
     // has gone through the broken wall, it is behind him
-    const through = gs.t === 'pass' && gs.from === 3 && (reduce ? gs.q >= 0.5 : camera.position.z < r3.wall - 0.3);
-    root.visible = gs.t === 'dive' ? pr.g >= 0.5 : pr.drive && !through;
+    const cz = pr.drive ? camera.position.z : ENTRY_Z;
+    const q3 = gs.t === 'pass' && gs.from === 3 ? gs.q : 0;
+    const breakP = reduce ? 0 : clamp((q3 - 0.28) / 0.47);
+    root.visible = gs.t === 'dive' ? pr.g >= 0.5 : pr.drive && cz > r3.wall - 0.3;
+    future.visible = pr.drive && (cz < r3.wall + 0.5 || breakP > 0);
     if (reduce && root.visible !== wasShown) veilT = now;
     wasShown = root.visible;
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
     focus = f > 0.9 && nodeAt?.it ? nodeAt.it : null;
 
-    // the haze of the room the visitor is in (mixed over 3 m at the doors)
-    const cz = pr.drive ? camera.position.z : ENTRY_Z;
+    // the haze of the room the visitor is in (mixed at the doors; the night garden after the wall; the fog thickens)
     let wa = 1, wb = 1, wd = 0;
     if (cz < r1.end + 1.5) { wa = 1; wb = 2; wd = smooth(r1.end + 1.5, r1.end - 1.5, cz); }
     if (cz < r2.end + 1.5) { wa = 2; wb = 3; wd = smooth(r2.end + 1.5, r2.end - 1.5, cz); }
+    if (cz < r3.wall + 0.5) { wa = 3; wb = 4; wd = smooth(r3.wall + 0.5, r3.wall - 6, cz); }
+    if (cz < Z5 + 8) { wa = 4; wb = 5; wd = smooth(Z5 + 8, Z5 - 4, cz); }
     fogCol.copy(FOGS[wa][0]).lerp(FOGS[wb][0], wd); fog.color.copy(fogCol); fog.density = lerp(FOGS[wa][1], FOGS[wb][1], wd);
-    scene.fog = root.visible ? fog : null;
-    const darkOf = (r) => (r === 2 ? 1 : 0);
-    const dark = lerp(darkOf(wa), darkOf(wb), wd);
+    if (wb === 5) fog.density *= 1 + 0.9 * smooth(Z5, R[5].end, cz);
+    scene.fog = root.visible || future.visible ? fog : null;
+    const darkOf = (r) => (r === 2 || r === 4 ? 1 : 0), inkOf = (r) => (r === 1 || r === 3 ? 1 : 0);
+    const dark = lerp(darkOf(wa), darkOf(wb), wd), ink = lerp(inkOf(wa), inkOf(wb), wd);
+    glassMat.uniforms.uCam.value.copy(camera.position);
 
     // the works are all lit; the one on show a little more (its light comes up in 300 ms)
     items.forEach((it) => {
@@ -795,37 +943,45 @@ export function createGallery({ scene, mobile, reduce }) {
       it.light = reduce ? want : clamp(it.light + Math.sign(want - it.light) * dt / 0.3);
       const e = smooth(0, 1, it.light);
       it.picMat.color.setScalar(it.r === 2 ? lerp(0.82, 1, e) : lerp(0.9, 1, e));
-      it.haloMat.opacity = it.r === 2 ? lerp(0.18, 0.42, e) : lerp(0.7, 1, e);
+      it.haloMat.opacity = it.r === 2 ? lerp(0.18, 0.42, e) : it.r === 4 ? lerp(0.16, 0.4, e) : it.r === 5 ? 0.12 : lerp(0.7, 1, e);
     });
+    // the fragments of memory drift (slowly; not in reduced motion)
+    if (future.visible) R[5].items.forEach((it) => {
+      if (!reduce) { const t = now / 1000; it.group.position.y = it.base.y + Math.sin(t * 0.45 + it.k * 1.7) * 0.05; it.group.rotation.z = (it.k % 2 ? 1 : -1) * 0.03 + Math.sin(t * 0.3 + it.k) * 0.02; }
+      it.group.updateMatrixWorld(); it.corners = cornersOf(it);
+    });
+    // the last memory dissolves into the white
+    const qo = gs.t === 'out' ? gs.q : 0, lastFrag = R[5].items[R[5].items.length - 1];
+    lastFrag.picMat.opacity = 1 - smooth(0.05, 0.4, qo);
+    dustMat.opacity = 0.7 * (1 - smooth(0.1, 0.45, qo));
     if (!reduce) ringsMat.map.rotation = now / 9000;
 
     // in front of the present: silence, only its frame keeps the light; then the wall cracks and breaks
-    const q3 = gs.t === 'pass' && gs.from === 3 ? gs.q : 0;
     const hereF = q3 > 0 ? 1 : nodeAt?.it === hereIt ? f : 0;
     const dim = lerp(1, 0.45, smooth(0, 1, hereF));
     room3Mats.forEach((m) => m.color.copy(m.userData.base).multiplyScalar(dim));
     hereIt.haloMat.opacity = 1;
-    const crackP = reduce ? 0 : smooth(0.04, 0.3, q3), breakP = reduce ? 0 : clamp((q3 - 0.28) / 0.47);
+    const crackP = reduce ? 0 : smooth(0.04, 0.3, q3);
     crackMat.opacity = crackP * (1 - smooth(0.02, 0.35, breakP));
     presentWall.visible = breakP < 0.35; presentMat.opacity = 1 - smooth(0.02, 0.35, breakP);
     hereIt.group.visible = breakP < 0.42;
     shards.visible = breakP > 0 && breakP < 1;
     wallPts.material.uniforms.uP.value = breakP;
     framePts.material.uniforms.uP.value = clamp((breakP - 0.38) / 0.62);
-    beyond.visible = breakP > 0 && breakP < 1;
-    dotMat.opacity = smooth(0.05, 0.3, breakP) * (1 - smooth(0.7, 1, breakP)) * 0.8;
+    dotMat.opacity = 0.75 * (cz < r3.wall ? 1 : smooth(0.05, 0.3, breakP));
 
     let vo = gs.t === 'dive' && !reduce ? 1 - smooth(0, 0.5, Math.abs(pr.g - 0.5)) : 0;
+    if (gs.t === 'out') vo = reduce ? 0 : qo < 0.5 ? smooth(0.15, 0.5, qo) : 1 - smooth(0.5, 0.9, qo);
     if (veilT >= 0) { const k = (now - veilT) / 450; vo = Math.max(vo, 1 - clamp(k)); if (k >= 1) veilT = -1; }
     veilMat.uniforms.uOp.value = vo; veil.visible = vo > 0.001;
-    return { g: pr.g, drive: pr.drive, ink: pr.g * (1 - dark), dark };
+    return { g: pr.g, drive: pr.drive, ink: pr.g * ink, dark };
   }
 
   return {
     pose, framing,
     orrery: r1.sculpt, oldFov: OLD_FOV,
     /* the cloud of room r hangs here as the room's work (world position and scale), or null */
-    sculpture(r) { return r >= 1 && r <= 3 ? { p: R[r].sculpt, sc: r === 1 ? 0.2 : r === 2 ? 0.26 : 0.34 } : null; },
+    sculpture(r) { return r >= 1 && r <= 5 ? { p: R[r].sculpt, sc: [0, 0.2, 0.26, 0.34, 1.4, 1.2][r] } : null; },
     get count() { return items.length; },
     /* where the work on show is on screen (for the checks): { x, y, w, h, r, k } in CSS px, or null */
     frameRect(camera, W, H) {
