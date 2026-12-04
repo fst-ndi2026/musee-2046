@@ -116,6 +116,7 @@ function snapshot() {
 /** Fin : tout le décor vole en éclats et laisse le vide. */
 export async function collapse() {
   if (shards) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { root.dataset.casseVoid = 'true'; shards = document.createElement('div'); return; }
   const img = await snapshot();
   const W = innerWidth, H = innerHeight, cols = 7, rows = 5;
   shards = document.createElement('div');

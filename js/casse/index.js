@@ -1,24 +1,32 @@
 /* Casse-musée — point d'entrée léger.
-   Ajoute le bouton « Casser le musée » à l'entrée. Le mode démolition n'est chargé qu'au premier clic :
-   tant que le visiteur ne le demande pas, le musée reste exactement le même. */
-const entry = document.querySelector('#entree');
+   Le musée se visite au seul défilement, sans aucun bouton : on respecte cette règle.
+   Le bouton « Casser le musée » n'apparaît qu'à la sortie, à côté de « Revenir à l'entrée » :
+   on a tout vu, on peut tout casser. Le mode démolition n'est chargé qu'au premier clic. */
+const exit = document.querySelector('#sortie .exit-inner');
 
-if (entry) {
+if (exit) {
   const btn = document.createElement('button');
   btn.type = 'button';
-  btn.className = 'casse-launch';
+  btn.className = 'btn casse-launch';
   btn.textContent = 'Casser le musée';
   btn.setAttribute('aria-describedby', 'casse-launch-help');
 
   const help = document.createElement('span');
   help.id = 'casse-launch-help';
   help.className = 'sr-only';
-  help.textContent = 'Défi Casse-site : un casse-briques où la balle détruit les souvenirs du musée. Facultatif.';
+  help.textContent = 'Défi Casse-site : on revient à l\u2019entrée et un casse-briques détruit le musée page par page. Facultatif.';
 
   btn.addEventListener('click', async () => {
     const mode = await import('./demolition.js');
-    mode.start();
+    // le musée revient lui-même à l'entrée (son propre bouton), puis la démolition commence
+    document.querySelector('#sortie [data-go="0"]')?.click();
+    const t0 = performance.now();
+    const ready = () => {
+      if (document.documentElement.dataset.room === '0' || performance.now() - t0 > 4000) setTimeout(mode.start, 400);
+      else requestAnimationFrame(ready);
+    };
+    ready();
   });
 
-  entry.append(btn, help);
+  exit.append(btn, help);
 }

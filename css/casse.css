@@ -1,26 +1,9 @@
 /* Casse-musée — styles du mode démolition (défi « Casse-site »).
    Tout est préfixé casse- ou conditionné par html[data-casse] : rien ne change dans le musée hors du mode. */
 
-/* ---------- bouton d'entrée ---------- */
-.casse-launch {
-  position: absolute;
-  right: var(--pad);
-  bottom: calc(var(--s5) + 48px);
-  z-index: 2;
-  min-height: 44px;
-  padding: 0 var(--s4);
-  border-radius: 999px;
-  border: 1.5px solid var(--frost-ink);
-  background: transparent;
-  color: var(--frost-ink);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.casse-launch:hover { background: var(--frost-ink); color: #fff; }
-/* visible seulement à l'entrée */
-html:not([data-room="0"]) .casse-launch { visibility: hidden; }
+/* ---------- bouton de la sortie (le seul endroit où le musée accepte un bouton) ---------- */
+.casse-launch { margin-inline-start: var(--s3); }
+html:not([data-room="6"]) .casse-launch { visibility: hidden; }
 html[data-casse]:not([data-casse="off"]) .casse-launch { visibility: hidden; }
 
 /* ---------- terrain ---------- */
@@ -169,3 +152,18 @@ html[data-casse-void], html[data-casse-void] body { background: #030406; }
 @keyframes casse-fin-in { from { opacity: 0; translate: 0 12px; } to { opacity: 1; translate: 0 0; } }
 @media (prefers-reduced-motion: reduce) { .casse-fin { animation: none; } }
 html[data-casse-void] .casse-hud { visibility: hidden; }
+
+/* ---------- tactile : glisser à l'horizontale bouge la raquette, à la verticale fait défiler le musée ---------- */
+html[data-casse="ready"], html[data-casse="playing"] { touch-action: pan-y; }
+html[data-casse="ready"] body, html[data-casse="playing"] body { -webkit-user-select: none; user-select: none; }
+
+/* ---------- petits écrans : le tableau de bord reste sur une ligne courte ---------- */
+@media (max-width: 600px) {
+  .casse-hud { right: 10px; left: 10px; bottom: 8px; justify-items: center; font-size: 12px; }
+  .casse-stats { gap: 10px; }
+  .casse-actions { opacity: 1; }
+  .casse-actions button { min-height: 32px; padding: 0 8px; font-size: 11px; }
+  .casse-msg { font-size: 13px; padding-inline: 12px; }
+  /* l'invitation à défiler passerait sous le tableau de bord */
+  html[data-casse]:not([data-casse="off"]) .entry-hint { visibility: hidden; }
+}

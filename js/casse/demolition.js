@@ -115,10 +115,11 @@ function buildUi() {
   fin = document.createElement('section');
   fin.className = 'casse-fin';
   fin.hidden = true;
-  fin.setAttribute('aria-label', 'Fin de la démolition');
+  fin.setAttribute('role', 'dialog');
+  fin.setAttribute('aria-labelledby', 'casseFinT');
   fin.innerHTML = `
     <p class="casse-fin-k">2006 → 2046</p>
-    <h2>Vous avez effacé l\u2019avenir.</h2>
+    <h2 id="casseFinT">Vous avez effacé l\u2019avenir.</h2>
     <p>Les 21 souvenirs, le musée et jusqu\u2019à son ciel : il ne reste rien.</p>
     <p class="casse-fin-n"><b data-k="fscore">0</b> points · <span data-k="ftime"></span></p>
     <p class="casse-fin-a">
@@ -266,7 +267,8 @@ const onKey = (e) => {
   } else if (down && k === 'Enter' && !e.target.closest?.('button, a')) {
     e.preventDefault(); primary();
   } else if (down && k === 'Escape') {
-    e.preventDefault(); togglePause();
+    e.preventDefault();
+    if (fin && !fin.hidden) backHome(); else togglePause();
   } else if (down && (e.ctrlKey || e.metaKey) && k.toLowerCase() === 'z') {
     e.preventDefault(); undo();
   }
@@ -311,13 +313,16 @@ function update(dt) {
   elapsed += dt * 1000;
 
   // 1. lecture : les briques visibles en ce moment
-  const bricks = [];
+  const bricks = [], floor = paddle.y - R * 4;
   for (const el of document.querySelectorAll(ALL)) {
     if (el.classList.contains('casse-broken')) continue;
     const r = el.getBoundingClientRect();
-    if (r.width < 4 || r.height < 4 || r.bottom < 0 || r.top > H || r.right < 0 || r.left > W) continue;
+    // la zone de la raquette reste libre : une brique qui descend jusque-là est coupée au-dessus,
+    // sinon la balle naîtrait à l'intérieur et serait renvoyée vers le bas sans rien casser
+    const bottom = Math.min(r.bottom, floor);
+    if (r.width < 4 || bottom - r.top < 4 || r.bottom < 0 || r.top > H || r.right < 0 || r.left > W) continue;
     if (!shown(el)) continue;
-    bricks.push({ el, rect: { x: r.left, y: r.top, w: r.width, h: r.height } });
+    bricks.push({ el, rect: { x: r.left, y: r.top, w: r.width, h: bottom - r.top } });
   }
 
   armBackground(bricks);
@@ -707,7 +712,7 @@ function draw() {
     if (!form) drawBall(b, r, c);
   }
   // ondes de choc
-  for (const w of waves) {
+  for (const w of reduce ? [] : waves) {
     w.t += 1 / 60;
     ctx.save(); ctx.globalAlpha = Math.max(0, 1 - w.t * 2); ctx.strokeStyle = c.acc; ctx.lineWidth = 2; ctx.shadowColor = c.acc; ctx.shadowBlur = 16;
     ctx.beginPath(); ctx.arc(w.x, w.y, 20 + w.t * 340, 0, 7); ctx.stroke(); ctx.restore();
