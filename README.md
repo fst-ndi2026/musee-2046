@@ -3,6 +3,30 @@
 Projet de l'équipe TechNova (FST – Université de Nouakchott) pour la Nuit de l'Info 2026 : une entrée, cinq salles de 2006 à 2046, et une sortie.
 Le visiteur ne fait qu'une chose : **faire défiler** (molette, pavé tactile, doigt). Aucun clic, aucun glisser, aucun bouton à presser : la visite est complète au seul défilement (le guide Pli et les trois portes de simulation sont facultatifs).
 
+
+## Défi CESI — Mascotte
+
+**À tester ici :** <https://musee-2046-ruby.vercel.app/> (aucune installation ; ordinateur ou téléphone).
+
+**Vidéo de démonstration (1 min 16) :** <https://musee-2046-ruby.vercel.app/demo-pli.mp4>
+
+**Le concept.** Pli est un marque-page de papier plié qui vit dans le coin bas de l'écran. Il observe la visite (salle, objet affiché, défilement) et ne parle que lorsqu'il est utile : une phrase courte, une action qui la fait, et un lien « Pourquoi je dis ça ? ». Quand on lui demande le silence, il se roule en deux yeux au bord bas de l'écran.
+
+**Situations à tester (moins de 30 s chacune)**
+
+| # | Situation | Comment la reproduire | Ce que fait Pli |
+|---|---|---|---|
+| 1 | Tâche principale : visiter | Faire défiler jusqu'à un objet de la salle 1, puis cliquer sur Pli → « Où suis-je ? » | Il donne la salle et l'objet affichés, et propose « Objet suivant ». En salle 5, il propose seul le texte complet d'un souvenir effacé. |
+| 2 | Erreur ou blocage | Aller à la fin (touche Fin) puis donner 3 coups de molette vers le bas ; ou, tout en haut, 3 coups vers le haut. Autre blocage : faire défiler très vite au-delà de 2 objets, puis s'arrêter. | « C'est la fin du musée : on ne descend plus » avec « Revenir à l'entrée » ; ou « Vous avez passé 2 objets sans les voir » avec « Revenir à… ». |
+| 3 | Inactivité ~30 s | Ne plus toucher à rien (la souris peut rester sur la page) | « Toujours là ? » avec l'action qui fait avancer la visite. À l'entrée, une première aide arrive dès 9 s sans défiler. |
+| 4 | Réduire, couper, régler, mémoriser, rappeler | Cliquer sur Pli → « Réglages » : choisir le niveau d'intrusion, cocher « Me faire tout petit » ; puis « Chut » → « jusqu'à ce que vous me rappeliez ». Recharger la page. | Les réglages et le silence sont gardés (`localStorage`). Pli dort en deux yeux au bord bas ; un clic sur les yeux (ou Alt+Maj+B) le rappelle. |
+
+**Régler ou couper l'intrusion** (Pli → Réglages → « Quand puis-je parler ? ») : *Dès que je peux aider* (bavard), *Quand vous semblez bloqué* (par défaut), *Seulement en cas d'erreur* (discret : seuls les blocages sont dits), *Jamais de moi-même* (il ne répond qu'à la demande). « Chut » le fait taire 15 minutes, pour la session ou jusqu'au rappel. « Me faire tout petit » le réduit. « Animations : désactivées » coupe tout mouvement (respecte aussi `prefers-reduced-motion`). « Oublier mes préférences » remet tout à zéro. Musée sans Pli : ajouter `?pli=0` à l'adresse.
+
+**Bonus.** *Mode d'antan* (Réglages, case à cocher) : comme les assistants d'autrefois, Pli propose son aide à chaque nouvelle salle. *Plan du musée* (Pli → « Plan du musée ») : Pli se transforme en petit appareil numérique et affiche les 21 objets, vus ou non, pour y aller directement.
+
+Détails techniques et tests : [pli/README.md](pli/README.md).
+
 ## Défis → où les voir dans le musée
 
 | Défi | Objet du musée | Où le voir | Dans la simulation |
@@ -18,41 +42,17 @@ Le visiteur ne fait qu'une chose : **faire défiler** (molette, pavé tactile, d
 - **« Revenir au musée »** ou **Échap** (ou « Retour au musée » dans le casse-briques) : retour exactement à la même position de défilement (position sauvegardée à l'ouverture et rendue au pixel près ; si la fenêtre a changé de taille entre-temps, retour sur le même objet) ; le focus revient sur la porte.
 - Mouvement réduit : la démonstration Clippy s'affiche d'un coup, sans animation. Sans WebGL : les simulations n'en ont pas besoin.
 
-## Défi Mascotte
+## Défi Casse-site : « Casser le musée »
 
-**Pli**, le coin corné des archives, revient guider le musée. C'est un petit feuillet de papier au coin replié, coiffé d'un chapeau en papier plié : le coin qu'on cornait dans les livres d'antan pour retrouver sa place, le même que celui d'une page de « La Gazette du Musée ». Il se tient dans un coin de l'écran, parle peu et ne demande jamais rien : la visite se fait toujours au seul défilement.
+**Accès en 10 secondes** : ouvrir le musée, touche **Fin** (ou défiler jusqu'au bout), puis **Casser le musée** à la sortie. Le musée revient à l'entrée et la partie commence.
 
-- Mascotte créée par **abdellahi** (coéquipier, dépôt GitHub `abdellahi123k-gif/practice-nuitinfo`), licence MIT.
-- Fichier source : `mascotte-pli/pli.js` v0.11.0 (démo autonome : `mascotte-pli/pli-demo-autonome.html`), copié dans `vendor/pli/pli.js`. Deux ajouts, marqués `[musée]` : `setHome()`, pour que la page choisisse le coin libre où Pli se tient, et une marge de 10 px quand il s'adosse au bord (ses bras restent dans l'écran).
-- Branchement sur le modèle de `src/repetition/pli.ts` du même auteur (une seule instance, un contexte par écran, une règle par moment difficile) : `js/pli-musee.js` et `css/pli-musee.css`.
+- **Les briques sont le site lui-même** : les souvenirs du musée, les titres, l'en-tête, la frise, la barre de progression, les décors des salles. Un élément cassé est seulement masqué ; Quitter ou « Réparer » remet tout en état.
+- **La balle devient le souvenir qu'elle vient de détruire**, en 3D, avec un pouvoir : traverse tout, avale, casse au premier choc, se divise en trois, ondes de choc.
+- **Chaque salle a sa raquette et son projectile.** Page par page ; à la fin, le fond du musée devient la dernière brique : « Vous avez effacé l'avenir ».
 
-| Exigence du défi | Où la voir |
-|---|---|
-| 1. Mascotte originale, cohérente avec le musée et le sujet | Le coin de page corné, comme celui des coupures de journal de la salle 1 ; il se présente une seule fois à la première visite. |
-| 2. Réactive au contexte (5 situations réelles) | **Arrêt de 20 s sur un cartel** sans défiler → une explication ciblée de l'objet (une par objet). **Remontées répétées** (3 en 90 s) → « Vous êtes en salle 2 sur 5, objet 1 sur 4 ». **Arrivée en salle 5** → pourquoi les souvenirs sont flous. **Défilement très rapide** → « l'arrêt doux vous pose sur chaque objet ». **Sortie** → résumé du parcours (objets vus sur 24, durée, salle manquée). |
-| 3. Aide réellement utile | « Début de la salle 2 » (passe par l'ancre `#salle-2`), « Objet suivant », « Lire le texte complet » sur téléphone (le cartel affiche alors la version longue), « Lire sans le flou » en salle 5. Au clic sur Pli : « Où en suis-je ? », « Revenir au début de la salle », « Lire ce cartel en entier ». |
-| 4. Contrôle | **Échap** fait taire Pli 15 minutes quand il a parlé de lui-même ; « Chut » (15 min, la session, ou jusqu'au rappel) ; la croix referme la bulle. Clic sur Pli → « Régler Pli : discret ↔ bavard » : un **curseur à trois crans** (silencieux, discret, normal), gardé dans `localStorage` ; « Petit format » pour le réduire ; **mode Clippy** volontairement insistant (il parle à chaque objet), pour comparer. |
-| 5. Accessibilité | Pli est un bouton (Tab, Entrée, raccourci Alt+Maj+B) ; ses messages passent par une région `aria-live` polie, sans voler le focus ; mouvement réduit : il se place sans marcher et sans animation ; il change de coin selon le cartel affiché et sa bulle monte dans la place libre : il ne cache jamais un cartel. |
-| 6. Discret, jamais bloquant | Au plus 3 conseils spontanés par visite (1 en mode discret, 0 en silencieux), chacun une seule fois ; aucune action obligatoire ; la molette sur sa bulle fait toujours défiler le musée. Un conseil sur un objet se replie quand l'objet change. |
+Commandes : souris ou ← → (raquette), clic ou Entrée (lancer), Échap (pause), Ctrl+Z (réparer le dernier élément). Au doigt : glisser à l'horizontale.
 
-## Défi Casse-site
-
-**Où le voir** : à la sortie du musée, « Casser le musée » (ou directement `/casse/`). Un casse-briques où les briques sont les vrais éléments de la page, dont les titres et les années des cinq salles. « ← Retour au musée », en haut, ne se casse pas.
-
-- Jeu créé par **mohamedElvadhel** (coéquipier, Équipe FST – Université de Nouakchott), licence MIT.
-- Dépôt d'origine : <https://github.com/mohamedElvadhel/ndi2026-casse-site> · version seule en ligne : <https://ndi2026-casse-site.vercel.app>
-- `casse-src/` : copie de ses sources avec les adaptations au musée ; `casse/` : le résultat construit, versionné pour que le musée reste un site statique sans étape de build.
-
-Adaptations : base `/casse/` ; classement gardé sur l'appareil (`localStorage`, aucun appel à `/api`) ; Lexend et palette de l'entrée ; un bandeau du musée au-dessus de l'en-tête (le lien de retour et les fichiers `style.css` / `police.woff2` en onglets), pour que l'en-tête tienne sur une ligne dès 1024 px ; section « Les salles du musée ».
-
-Pour reconstruire :
-
-```sh
-cd casse-src
-npm ci && npm test && npm run build
-cd ..
-rm -rf casse && cp -r casse-src/apps/web/dist casse && cp casse-src/LICENSE casse/
-```
+Jeu créé par **Mohamed Cheriv** (coéquipier). Guide pour le jury : [`docs/casse-musee.md`](docs/casse-musee.md). Code : `js/casse/` et `css/casse.css`.
 
 ## Lancer
 
