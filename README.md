@@ -96,3 +96,26 @@ Le script prend les captures, puis vérifie :
 - qu'il n'y a aucune erreur dans la console.
 
 Pour refaire les photos : `python tools/images.py --src <dossier des originaux>` (les originaux, téléchargés depuis les pages Commons listées dans les crédits, ne sont pas versionnés).
+
+## Défi Casse-site : « Casser le musée »
+
+Un casse-briques facultatif, ajouté sans toucher à la visite : le musée reste une visite **au seul défilement**, sans bouton.
+Le bouton **Casser le musée** n'apparaît qu'à la sortie, à côté de « Revenir à l'entrée » : on a tout vu, on peut tout casser.
+
+- **Les briques sont le site lui-même** : les 21 souvenirs, les titres, l'en-tête, la frise, la barre de progression, les décors des salles.
+  Un élément cassé est seulement masqué ; une copie tombe à sa place. Quitter ou « Réparer » remet tout en état.
+- **La balle devient le souvenir qu'elle vient de détruire**, en 3D (21 objets construits en code avec le Three.js du musée) :
+  la fusée et le laser traversent tout, le trou noir et la Lune avalent ce qui les entoure, la Terre et l'iPhone cassent au premier choc,
+  le Bitcoin et l'ARN se divisent en trois, l'onde gravitationnelle envoie des ondes de choc.
+- **Chaque salle a sa raquette et son projectile** : colonne de journal et boulette de papier, bandeau du JT et satellite,
+  barre d'adresse et curseur, viseur AR et drone, mémoire qui s'effrite. La première balle est une étincelle qui sort de la sphère de 2006.
+- **Page par page** : quand tout ce qui est à l'écran est cassé, le musée passe seul à la page suivante.
+  À la dernière page, le fond lui-même devient la dernière brique : trois coups en haut de l'écran le brisent.
+  Écran final « Vous avez effacé l'avenir », puis **Revenir au début du musée**.
+
+Commandes : souris ou ← → (raquette), clic ou Entrée (lancer), Échap (pause), Ctrl+Z (réparer le dernier élément, −50 points).
+Au doigt : glisser à l'horizontale bouge la raquette, à la verticale fait défiler le musée.
+Avec « réduire les animations », pas d'objets 3D ni de tremblements : les éléments s'effacent simplement.
+
+Tout le code est dans `js/casse/` et `css/casse.css` ; il n'est chargé qu'au premier clic sur le bouton.
+Le moteur du musée n'est pas modifié : seulement deux lignes dans `index.html` (une feuille de style, un module).
