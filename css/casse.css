@@ -37,70 +37,110 @@ html[data-casse="ready"], html[data-casse="playing"] { cursor: crosshair; }
 /* ---------- briques ---------- */
 .casse-broken { visibility: hidden !important; }
 .casse-ghost { pointer-events: none; z-index: 5; }
-.casse-hit1 { outline: 2px dashed rgba(255, 138, 61, .9); outline-offset: 3px; }
-.casse-hit2 {
-  outline: 2px dashed #ff5a1f;
-  outline-offset: 3px;
-  box-shadow: inset 0 0 0 999px rgba(255, 90, 31, .08);
-}
+/* un élément touché s'illumine à la couleur de sa salle, puis se ternit avant de casser */
+.casse-hit1 { filter: drop-shadow(0 0 8px var(--accent)); }
+.casse-hit2 { filter: drop-shadow(0 0 14px var(--accent)) saturate(.55) brightness(.9); }
 
-/* ---------- tableau de bord (en bas à droite, au-dessus de la raquette) ---------- */
+/* ---------- tableau de bord : une ligne discrète en bas à droite, sans fond ---------- */
 .casse-hud {
   position: fixed;
-  right: 16px;
-  bottom: 112px;
+  right: var(--pad);
+  bottom: 14px;
   z-index: 71;
   display: grid;
-  gap: 8px;
-  padding: 10px 12px;
-  border-radius: 14px;
-  background: rgba(7, 9, 15, .9);
-  color: #eef1f6;
+  justify-items: end;
+  gap: 4px;
+  color: var(--frost-ink);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, .35);
+  pointer-events: none;
 }
+[data-theme="night"] .casse-hud { color: var(--night-ink); text-shadow: 0 1px 10px rgba(0, 0, 0, .7); }
 html:not([data-casse]) .casse-hud,
 html[data-casse="off"] .casse-hud { display: none; }
-.casse-stats, .casse-actions { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 0; }
-.casse-stats b { color: #ffb27a; }
+.casse-stats, .casse-actions { display: flex; align-items: center; gap: 14px; margin: 0; white-space: nowrap; }
+.casse-stats b { font-weight: 600; }
+.casse-combo { color: var(--accent); font-weight: 600; }
+.casse-lives { display: inline-flex; gap: 5px; }
+.casse-lives i { width: 7px; height: 7px; border-radius: 50%; border: 1px solid currentColor; opacity: .5; }
+.casse-lives i.on { background: var(--accent); border-color: var(--accent); opacity: 1; box-shadow: 0 0 8px var(--accent); }
+.casse-actions { gap: 4px; opacity: .55; transition: opacity .2s; }
+.casse-hud:hover .casse-actions, .casse-actions:focus-within, html[data-casse="paused"] .casse-actions, html[data-casse="over"] .casse-actions { opacity: 1; }
 .casse-actions button {
-  min-height: 32px;
-  padding: 0 10px;
-  border-radius: 8px;
-  border: 1px solid rgba(238, 241, 246, .4);
+  pointer-events: auto;
+  min-height: 28px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
   background: transparent;
   color: inherit;
   font: inherit;
+  font-size: 12px;
   cursor: pointer;
 }
-.casse-actions button:hover:not(:disabled) { background: #d4561a; border-color: #d4561a; }
-.casse-actions button:disabled { opacity: .45; cursor: not-allowed; }
+.casse-actions button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.casse-actions button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.casse-actions button:disabled { opacity: .4; cursor: not-allowed; }
 
-/* ---------- messages ---------- */
+/* ---------- messages : une ligne fine, centrée, qui s'efface ---------- */
 .casse-msg {
   position: fixed;
   left: 50%;
-  bottom: 118px;
+  top: calc(var(--hd-h) + 6px);
   translate: -50% 0;
   z-index: 73;
-  max-width: min(560px, 90vw);
+  max-width: min(620px, 90vw);
   margin: 0;
-  padding: 8px 14px;
-  border-radius: 10px;
-  background: rgba(7, 9, 15, .92);
-  color: #eef1f6;
+  color: var(--frost-ink);
   font-size: 14px;
   text-align: center;
   opacity: 0;
   pointer-events: none;
-  transition: opacity .2s;
+  transition: opacity .3s;
 }
-.casse-msg[data-on="true"] { opacity: 1; }
+[data-theme="night"] .casse-msg { color: var(--night-ink); text-shadow: 0 1px 12px rgba(0, 0, 0, .8); }
+.casse-msg[data-on="true"] { opacity: .9; }
 
 /* ---------- mascotte : masquée pendant la démolition, de retour en quittant ---------- */
 html[data-casse]:not([data-casse="off"]) :is(#pili, .pili, [data-mascotte]) { display: none !important; }
 
+/* ---------- destructions d'époque (particules) ---------- */
+.casse-fx { position: fixed; inset: 0; z-index: 70; pointer-events: none; overflow: hidden; }
+.casse-bit { position: absolute; pointer-events: none; will-change: translate, opacity; white-space: nowrap; }
+
+/* ---------- le fond se fissure, se ternit, puis vole en éclats ---------- */
+.casse-cracks { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 8; pointer-events: none; overflow: visible; }
+.casse-crack, .casse-crack-shadow { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.casse-crack { stroke: rgba(255, 255, 255, .85); stroke-width: 1.3; filter: url(#casseGlow); }
+.casse-crack-shadow { stroke: rgba(0, 0, 0, .45); stroke-width: 3; translate: 1px 1.5px; }
+.casse-crack-core { fill: rgba(255, 255, 255, .9); filter: url(#casseGlow); }
+html:not([data-theme="night"]) .casse-crack { stroke: rgba(12, 15, 19, .7); filter: none; }
+html:not([data-theme="night"]) .casse-crack-shadow { stroke: rgba(255, 255, 255, .7); }
+html:not([data-theme="night"]) .casse-crack-core { fill: rgba(12, 15, 19, .7); filter: none; }
+
+/* un style de fissure par média */
+.casse-crack--ink .casse-crack { stroke: #e9dfc8; stroke-width: 1.6; filter: none; }
+.casse-crack--ink .casse-crack-shadow { stroke: rgba(20, 14, 6, .6); stroke-width: 3.5; }
+.casse-crack--pixel .casse-crack { stroke: var(--accent); stroke-linecap: square; stroke-linejoin: miter; }
+.casse-crack--holo .casse-crack { stroke: var(--accent); stroke-width: 1; }
+.casse-crack--holo .casse-crack-shadow { display: none; }
+.casse-crack--memo .casse-crack { stroke-dasharray: 1 6; stroke-width: 2; filter: none; }
+.casse-crack--memo .casse-crack-shadow, .casse-crack--memo .casse-crack-core { display: none; }
+.casse-static { fill: rgba(217, 230, 244, .55); }
+
+html[data-casse]:not([data-casse="off"]) #gl {
+  filter: saturate(calc(1 - var(--casse-dmg, 0) * .85)) brightness(calc(1 - var(--casse-dmg, 0) * .4)) contrast(calc(1 + var(--casse-dmg, 0) * .25));
+}
+.casse-shards { position: fixed; inset: 0; z-index: 8; pointer-events: none; overflow: hidden; }
+.casse-shard {
+  position: absolute; inset: 0;
+  background: linear-gradient(160deg, #1b2233, #07090f) center / 100vw 100vh no-repeat;
+  background-size: 100vw 100vh;
+  will-change: translate, rotate;
+}
+html[data-casse-void] #gl, html[data-casse-void] .casse-cracks { visibility: hidden; }
+html[data-casse-void], html[data-casse-void] body { background: #030406; }
+
 @media (prefers-reduced-motion: reduce) {
-  .casse-msg { transition: none; }
+  .casse-msg, .casse-actions { transition: none; }
 }
