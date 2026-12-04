@@ -30,14 +30,17 @@
   };
   // Une explication ciblée par objet (clé « salle-objet »), en deux mots.
   var GLOSE = {
-    '1-0': 'Planète naine : assez ronde, mais elle partage son orbite avec d’autres corps.',
-    '1-1': 'Multipoint : l’écran suit plusieurs doigts à la fois, d’où le zoom à deux doigts.',
-    '1-2': 'Une chaîne de blocs : un registre public où chaque bloc garde l’empreinte du précédent.',
-    '1-3': 'Ce boson trahit le champ qui donne leur masse aux particules.',
-    '2-0': 'Une onde gravitationnelle étire et comprime l’espace-temps, comme une vague.',
-    '2-1': '1,5 °C : la limite visée par rapport au climat d’avant l’industrie.',
-    '2-2': 'Le premier étage, la partie la plus chère, peut enfin resservir.',
-    '2-3': 'On voit l’ombre du trou noir, découpée sur un anneau de gaz brûlant.',
+    '1-0': 'Film ouvert : les fichiers du film sont publiés, chacun peut les étudier et les réutiliser.',
+    '1-1': 'Planète naine : assez ronde, mais elle partage son orbite avec d’autres corps.',
+    '1-2': 'Multipoint : l’écran suit plusieurs doigts à la fois, d’où le zoom à deux doigts.',
+    '1-3': 'La leçon du trombone : une aide qui interrompt finit désactivée. Je m’en souviens.',
+    '1-4': 'Une chaîne de blocs : un registre public où chaque bloc garde l’empreinte du précédent.',
+    '1-5': 'Ce boson trahit le champ qui donne leur masse aux particules.',
+    '2-0': 'Les vignettes de résultats deviennent des briques : on casse la page elle-même.',
+    '2-1': 'Une onde gravitationnelle étire et comprime l’espace-temps, comme une vague.',
+    '2-2': '1,5 °C : la limite visée par rapport au climat d’avant l’industrie.',
+    '2-3': 'Le premier étage, la partie la plus chère, peut enfin resservir.',
+    '2-4': 'On voit l’ombre du trou noir, découpée sur un anneau de gaz brûlant.',
     '3-0': 'L’ARN messager donne aux cellules une recette provisoire, pas le virus.',
     '3-1': 'La forme d’une protéine décide de son rôle : la prédire fait gagner des mois.',
     '3-2': 'En infrarouge, Webb voit à travers la poussière, donc très loin dans le passé.',
@@ -241,7 +244,9 @@
         var L = overlap(c, { left: 0, right: zone, top: h - 340, bottom: h }), R = overlap(c, { left: w - zone, right: w, top: h - 340, bottom: h });
         s = L < R ? 0 : 1;
       }
-      if (s !== side) { side = s; root.setAttribute('data-side', s ? 'droite' : 'gauche'); pli.setHome(s); }
+      // un peu en retrait du bord : ses bras, quand il se tourne, ne sortent pas de l'écran
+      var lw = (root.querySelector('.pli-launcher') || {}).offsetWidth || 68, room = Math.max(1, document.documentElement.clientWidth - lw);
+      if (s !== side) { side = s; root.setAttribute('data-side', s ? 'droite' : 'gauche'); pli.setHome(s ? Math.max(0, room - 24) / room : Math.min(1, 24 / room)); }
     }
     fitBubble();
   }
@@ -259,15 +264,38 @@
   // (recalculé d'un coup, sans image intermédiaire : remise à zéro, mesure, nouvelle place)
   function fitBubble() {
     if (!root) return;
-    var c = bubbleOpen() && !bubble.hasAttribute('data-free') ? cartelRect() : null;
-    root.removeAttribute('data-bulle'); root.removeAttribute('data-serre');
-    root.style.removeProperty('--mp-bas'); root.style.removeProperty('--mp-max');
-    if (!c) return;
+    var open = bubbleOpen() && !bubble.hasAttribute('data-free');
+    var c = open ? cartelRect() : null;
+    root.removeAttribute('data-bulle'); root.removeAttribute('data-serre'); root.removeAttribute('data-haut');
+    document.documentElement.classList.remove('pli-sur-frise');
+    root.style.removeProperty('--mp-bas'); root.style.removeProperty('--mp-max'); root.style.removeProperty('--mp-max-h');
+    if (!open) return;
+    placeBubble();
+    // trop haute pour l'écran (petite fenêtre, réglages) : son contenu défile à l'intérieur, sous l'en-tête
+    var hd = document.querySelector('.hd'), top = (hd ? hd.getBoundingClientRect().bottom : 0) + 6, b = bubbleBox();
+    if (b.top < top) {
+      var sheet = bubble.querySelector('.pli-sheet');
+      if (sheet && sheet.offsetHeight) { root.setAttribute('data-haut', ''); root.style.setProperty('--mp-max-h', Math.max(90, Math.round(sheet.offsetHeight - (top - b.top))) + 'px'); }
+    }
+  }
+  function placeBubble() {
+    var c = cartelRect();
     var b = bubbleBox();
-    if (!overlap(c, b)) return;
+    // la mini-frise du bas est un repère : la bulle reste au-dessus d'elle
+    var pg = document.querySelector('.prog.is-on'), pr = pg && pg.getBoundingClientRect();
+    if (pr) pr = { left: pr.left, right: pr.right, top: pr.top - 26, bottom: pr.bottom };   // avec l'année, au-dessus du trait
+    var onProg = pr && overlap(pr, b) > 0;
+    if (!(c && overlap(c, b)) && !onProg) return;
     var h = innerHeight, hd = document.querySelector('.hd'), top = hd ? hd.getBoundingClientRect().bottom : 0;
-    var bands = [{ top: top + 6, bottom: c.top - 8 }, { top: c.bottom + 8, bottom: h - 8 }]
-      .map(function (z) { z.h = z.bottom - z.top; return z; }).filter(function (z) { return z.h > 80; });
+    var floor = pr && Math.min(pr.right, b.right) > Math.max(pr.left, b.left) ? pr.top - 6 : h - 8;
+    var make = function (fl) {
+      return (c ? [{ top: top + 6, bottom: c.top - 8 }, { top: c.bottom + 8, bottom: fl }] : [{ top: top + 6, bottom: fl }])
+        .map(function (z) { z.h = z.bottom - z.top; return z; }).filter(function (z) { return z.h > 64; });
+    };
+    var bands = make(floor);
+    // pas de place entre le cartel et la mini-frise : la bulle prend la place de la mini-frise, le temps d'être lue
+    var big = function (bs) { return bs.some(function (z) { return z.h >= Math.min(b.height, 120); }); };
+    if (floor < h - 8 && !big(bands)) { var b2 = make(h - 8); if (big(b2) || !bands.length) { bands = b2; document.documentElement.classList.add('pli-sur-frise'); } }
     if (!bands.length) return;
     var fits = function (bb) { return bands.filter(function (z) { return z.h >= bb.height; })[0]; };
     var fit = fits(b);
@@ -350,7 +378,7 @@
 
   /* --- Échap : Pli se tait (15 minutes) quand il a pris la parole de lui-même --- */
   addEventListener('keydown', function (e) {
-    if (e.key !== 'Escape' || !pli || !bubbleOpen()) return;
+    if (e.key !== 'Escape' || !pli || !bubbleOpen() || document.documentElement.classList.contains('sim-open')) return;
     if (bubble.querySelector('.pli-screen, .pli-list, fieldset')) return;   // un menu ouvert : Pli le ferme lui-même
     if (!lastProactive && !bubble.dataset.intro) return;
     e.preventDefault(); e.stopImmediatePropagation();
@@ -374,6 +402,8 @@
     // la bulle s'ouvre ou se ferme : on la loge hors du cartel ; fermée, plus rien n'est « spontané »
     new MutationObserver(function () { if (!bubbleOpen()) { lastProactive = false; openTip = null; } requestAnimationFrame(fitBubble); })
       .observe(bubble, { attributes: true, attributeFilter: ['hidden'], childList: true });
+    // son contenu grandit (texte, menu) : elle se reloge tout de suite, sans attendre
+    if (window.ResizeObserver) new ResizeObserver(function () { requestAnimationFrame(fitBubble); }).observe(bubble);
     root.toggleAttribute('data-clippy', !!prefs.clippy);
     applyMini();
     visitStart = now(); lastY = scrollY;

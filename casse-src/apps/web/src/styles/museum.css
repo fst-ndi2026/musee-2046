@@ -77,3 +77,26 @@
   color: var(--bg);
   font-variant-numeric: tabular-nums;
 }
+
+/* Bandeau du musée : le retour et les fichiers de la page, au-dessus d'un en-tête qui tient sur une ligne */
+.styled .museum-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0.7rem 1.25rem 0;
+}
+.styled .file-tabs {
+  display: flex;
+  gap: 0.4rem;
+}
+.styled .site-header {
+  gap: 0.75rem 1rem;
+  padding-top: 0.6rem;
+}
+.styled .search input {
+  width: 7.5rem;
+}

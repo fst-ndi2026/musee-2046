@@ -11,7 +11,7 @@ Vérifications :
   doit avoir été affiché (sa salle et lui à opacité ≥ 0,95) et la sortie atteinte ;
 - arrêt sur chaque objet : défilement « à vitesse normale » (rafales de 3 crans, puis une pause) ; après chaque
   pause, la page doit être posée sur un palier (ou au milieu d'un long passage, jamais entre deux objets) et
-  chacun des 21 objets doit avoir été un arrêt ;
+  chacun des 24 objets doit avoir été un arrêt ;
 - défilement rapide : 25 crans d'affilée traversent plusieurs objets sans être retenus ;
 - retour en arrière : remonter de 2 crans depuis un mouvement ramène sur l'objet précédent ;
 - clavier : flèche bas / espace avancent d'un palier, flèche haut recule ; aria-live annonce chaque cartel ;
@@ -19,7 +19,9 @@ Vérifications :
 - contraste mesuré (pixels réels sous le texte) de chaque texte de cartel, sur chaque médium, desktop et mobile ;
 - aucun cartel ne masque l'objet actif de la mécanique (salles 1 à 4), desktop et mobile ;
 - page de secours : si le moteur de visite ne se charge pas, le contenu reste lisible et défile ;
-- Casse-site (casse/) : lien de la sortie, balle lancée et élément cassé, classement local, retour au musée.
+- Casse-site (casse/) : lien de la sortie, balle lancée et élément cassé, classement local, retour au musée ;
+- mode simulation : la porte des trois cartels (bouton réel, clavier, focus visible), la simulation au-dessus du musée,
+  « Revenir au musée » et Échap rendent exactement la même position de défilement et le focus à la porte.
 """
 import argparse, base64, os, pathlib, re, sys
 from playwright.sync_api import sync_playwright
@@ -33,12 +35,15 @@ MOBILE = dict(viewport={'width': 390, 'height': 844}, device_scale_factor=2, is_
 OPEN = "window.__musee && __musee.total > 0"
 FRAME = 'new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))'
 SETTLED = 'Math.abs(__musee.dispY - scrollY) < 1 && !__musee.gliding'
-OBJ = ['salle1-journal-pluton', 'salle1-journal-iphone', 'salle1-journal-bitcoin', 'salle1-journal-higgs',
-       'salle2-tv-ondes', 'salle2-tv-accord-de-paris', 'salle2-tv-fusee', 'salle2-tv-trou-noir',
+OBJ = ['salle1-journal-elephants-dream', 'salle1-journal-pluton', 'salle1-journal-iphone', 'salle1-journal-clippy', 'salle1-journal-bitcoin', 'salle1-journal-higgs',
+       'salle2-tv-breakout', 'salle2-tv-ondes', 'salle2-tv-accord-de-paris', 'salle2-tv-fusee', 'salle2-tv-trou-noir',
        'salle3-navigateur-arn', 'salle3-navigateur-alphafold', 'salle3-navigateur-webb', 'salle3-navigateur-fusion',
        'salle3-notification-vous-etes-ici',
        'salle4-ra-langues', 'salle4-ra-beton', 'salle4-ra-grippe', 'salle4-ra-mine-urbaine',
        'salle5-memoire-2038', 'salle5-memoire-2041', 'salle5-memoire-2043', 'salle5-memoire-2046']
+NOBJ = len(OBJ)                                   # 24
+FIRST = {1: 0, 2: 6, 3: 11, 4: 16, 5: 20}         # index of the first object of each room
+SIMS = {'televora': '1-0', 'clippy': '1-3', 'casse': '2-0'}   # the three cartels with a simulation door
 
 # contrast: sample the real pixels under every line of text, with the text made transparent
 CONTRAST_JS = r'''
@@ -92,7 +97,9 @@ MARK_JS = r'''
 }
 '''
 HIDE_CSS = '''html.measure-bg [data-measure], html.measure-bg [data-measure] * { color: transparent !important; text-shadow: none !important; -webkit-text-fill-color: transparent !important; }
-html.measure-bg [data-measure]::before, html.measure-bg [data-measure]::after { color: transparent !important; }'''
+html.measure-bg [data-measure]::before, html.measure-bg [data-measure]::after { color: transparent !important; }
+html.measure-bg .room .cartel.c-more-top, html.measure-bg .room .cartel.c-more-bot { -webkit-mask: none !important; mask: none !important; }'''
+# (le fondu « il y a une suite » d'un cartel qui défile n'est pas mesuré : le texte s'y lit en le faisant défiler)
 # the active part of the mechanic, which a cartel must never cover
 ACTIVE_JS = r'''
 (r) => {
@@ -233,7 +240,7 @@ def pli_checks(p_for, prefix, ctx, check, shot, go, settle, timeline):
     btn('Compris').click(); p.wait_for_timeout(300)
 
     # 1. arrêt long sur un cartel
-    fresh(); go(p, objs[0]['at'], 300); settle(p)
+    fresh(); go(p, objs[1]['at'], 300); settle(p)
     p.evaluate('__pli.cfg.arret = 1500; window.dispatchEvent(new Event("scroll"))')
     wait_bubble('vous retient')
     p.wait_for_timeout(900)
@@ -244,14 +251,14 @@ def pli_checks(p_for, prefix, ctx, check, shot, go, settle, timeline):
     check(f'{T} message lisible sans son (aria-live poli)', live == 'polite')
     if prefix == 'mobile':
         btn('Lire le texte complet').click(); p.wait_for_timeout(400)
-        ok = p.evaluate("(() => { const c = __musee.cardEl('1-0'); return c.classList.contains('musee-long') && c.querySelector('.c-long').offsetHeight > 0 && c.querySelector('.c-court').offsetHeight === 0; })()")
+        ok = p.evaluate("(() => { const c = __musee.cardEl('1-1'); return c.classList.contains('musee-long') && c.querySelector('.c-long').offsetHeight > 0 && c.querySelector('.c-court').offsetHeight === 0; })()")
         shot(p, 'pli', f'{prefix}-03-texte-complet')
         check(f'{T} aide utile : le texte complet s’affiche dans le cartel', ok)
     else:
         btn('Objet suivant').click(); p.wait_for_timeout(300); settle(p)
-        check(f'{T} aide utile : « Objet suivant » pose le visiteur sur l’objet suivant', p.evaluate('__musee.shown()') == '1-1', str(p.evaluate('__musee.shown()')))
+        check(f'{T} aide utile : « Objet suivant » pose le visiteur sur l’objet suivant', p.evaluate('__musee.shown()') == '1-2', str(p.evaluate('__musee.shown()')))
     # Pli ne retient pas le défilement : la molette sur sa bulle fait défiler le musée
-    fresh(); go(p, objs[0]['at'], 300); settle(p)
+    fresh(); go(p, objs[1]['at'], 300); settle(p)
     p.evaluate('__pli.pli.say("Test de défilement", { id: "essai", level: "blocker" })')
     wait_bubble('Test de défilement')
     box = p.locator('.pli-bubble .pli-text').bounding_box()
@@ -270,7 +277,7 @@ def pli_checks(p_for, prefix, ctx, check, shot, go, settle, timeline):
     p.evaluate('__pli.pli.unmute(); __pli.pli.close()'); p.wait_for_timeout(300)
 
     # 2. retours en arrière répétés
-    fresh(); go(p, objs[4]['at'], 300); settle(p)
+    fresh(); go(p, objs[FIRST[2] + 1]['at'], 300); settle(p)
     p.mouse.move(640 if prefix != 'mobile' else 200, 60)
     for _ in range(3):
         for _ in range(3):
@@ -304,9 +311,9 @@ def pli_checks(p_for, prefix, ctx, check, shot, go, settle, timeline):
     check(f'{T} défilement très rapide → conseil de ralentir', want_txt in bubble(), bubble()[:90])
 
     # 4. arrivée en salle 5
-    fresh(); go(p, objs[17]['at'] - 4 * M['C'], 300)
+    fresh(); go(p, objs[FIRST[5]]['at'] - 4 * M['C'], 300)
     wait_bubble('Salle 5')
-    go(p, objs[17]['at'], 300); settle(p); p.wait_for_timeout(900)    # le premier souvenir arrive : la bulle reste, hors du cartel
+    go(p, objs[FIRST[5]]['at'], 300); settle(p); p.wait_for_timeout(900)    # le premier souvenir arrive : la bulle reste, hors du cartel
     shot(p, 'pli', f'{prefix}-07-salle5')
     check(f'{T} arrivée en salle 5 → pourquoi c’est flou', 'le flou est voulu' in bubble().lower(), bubble()[:90])
     check(f'{T} (salle 5) Pli ne cache pas le cartel', p.evaluate(PLI_OVER) == 0, f"{p.evaluate(PLI_OVER)} px²")
@@ -318,7 +325,7 @@ def pli_checks(p_for, prefix, ctx, check, shot, go, settle, timeline):
     wait_bubble('Merci de votre visite')
     p.wait_for_timeout(900)
     shot(p, 'pli', f'{prefix}-08-sortie-resume')
-    check(f'{T} sortie → résumé du parcours', re.search(r'\d+ objets vus sur 21', bubble()) is not None, bubble()[:90])
+    check(f'{T} sortie → résumé du parcours', re.search(r'\d+ objets vus sur 24', bubble()) is not None, bubble()[:90])
 
     # réglage « discret ↔ bavard » au clavier, gardé après rechargement
     fresh(); go(p, objs[2]['at'], 300); p.wait_for_timeout(1000)
@@ -362,6 +369,58 @@ def pli_checks(p_for, prefix, ctx, check, shot, go, settle, timeline):
         check(f'{T} petit format par défaut sur mobile', p.evaluate("document.querySelector('.pli-root').hasAttribute('data-mini')"))
     c.close()
 
+
+# ---------------- mode simulation ----------------
+def simulation(p_for, prefix, ctx, check, shot, go, settle, timeline):
+    """Les trois portes : un vrai bouton, au clavier, focus visible ; la simulation s'ouvre au-dessus du musée ;
+    « Revenir au musée » ou Échap rendent exactement la même position de défilement et le focus à la porte."""
+    T = f'[simulation {prefix}]'
+    c, p = p_for(f'simulation-{prefix}', **ctx)
+    p.evaluate('window.__pli && __pli.pli.close()')
+    M, G, seg, objs = timeline(p)
+    doors = p.evaluate("[...document.querySelectorAll('[data-sim]')].map((b) => [b.dataset.sim, b.tagName, b.type, b.textContent.trim(), b.closest('.cartel') && b.closest('.cartel').dataset.year])")
+    check(f'{T} trois portes seulement, sur Elephants Dream, Clippy et Breakout', [d[0] for d in doors] == ['televora', 'clippy', 'casse'] and all(d[1] == 'BUTTON' and d[2] == 'button' and d[3].startswith('Entrer dans la simulation') for d in doors), str(doors))
+    for n, (sim, key) in enumerate(SIMS.items()):
+        y = p.evaluate(f'__musee.cardAt[{key!r}]')
+        go(p, y, 300); settle(p)
+        # un peu plus loin que le palier exact : la position rendue doit être celle-ci, au pixel près
+        p.evaluate(f'scrollTo(0, {y} + 37)'); p.wait_for_timeout(250); p.evaluate('__musee.applyNow()')
+        y0 = p.evaluate('scrollY')
+        door = p.locator(f'[data-sim="{sim}"]')
+        check(f'{T} {sim} : la porte est visible sur son cartel', door.is_visible() and p.evaluate('__musee.shown()') == key, str(p.evaluate('__musee.shown()')))
+        p.keyboard.press('Shift')
+        door.focus()
+        fv = door.evaluate("(b) => b.matches(':focus-visible') && getComputedStyle(b).outlineStyle !== 'none' && parseFloat(getComputedStyle(b).outlineWidth) >= 2")
+        check(f'{T} {sim} : focus visible sur la porte', fv)
+        p.keyboard.press('Enter')
+        p.wait_for_function("document.getElementById('sim').open", timeout=5000)
+        p.wait_for_timeout(900 if sim != 'clippy' else 5200)
+        check(f'{T} {sim} : la simulation s’ouvre en plein écran, le focus sur « Revenir au musée »',
+              p.evaluate("(() => { const d = document.getElementById('sim').getBoundingClientRect(); return Math.abs(d.width - innerWidth) < 2 && Math.abs(d.height - innerHeight) < 2 && document.activeElement.matches('[data-sim-close]'); })()"))
+        if sim == 'televora':
+            check(f'{T} televora : l’écran attend la vidéo (emplacement prêt)', p.locator('.sim-wait').is_visible())
+        if sim == 'clippy':
+            counts = p.evaluate("[...document.querySelectorAll('.demo-count b')].map((b) => +b.textContent)")
+            check(f'{T} clippy : trois interruptions à gauche, un seul conseil à droite', counts == [3, 1], str(counts))
+        if sim == 'casse':
+            fr = p.frame_locator('.sim-frame')
+            fr.locator('.board-local').wait_for(timeout=20000)
+            check(f'{T} casse : le casse-briques est chargé dans la simulation', fr.locator('.museum-back').count() == 1)
+        shot(p, 'simulation', f'{prefix}-{n + 1}-{sim}')
+        p.mouse.wheel(0, 400); p.wait_for_timeout(400)
+        check(f'{T} {sim} : le musée ne bouge pas derrière la simulation', p.evaluate('scrollY') == y0, f"{p.evaluate('scrollY')} / {y0}")
+        if sim == 'casse':
+            p.frame_locator('.sim-frame').locator('.museum-back').click()          # son propre « Retour au musée »
+        elif sim == 'clippy':
+            p.locator('[data-sim-close]').click()
+        else:
+            p.keyboard.press('Escape')
+        p.wait_for_function("!document.getElementById('sim').open", timeout=5000)
+        p.wait_for_timeout(500)
+        back = p.evaluate("[scrollY, document.activeElement && document.activeElement.dataset.sim, __musee.shown()]")
+        how = {'casse': '« Retour au musée » du jeu', 'clippy': '« Revenir au musée »', 'televora': 'Échap'}[sim]
+        check(f'{T} {sim} : {how} → même position ({round(y0)} px) et focus rendu à la porte', back[0] == y0 and back[1] == sim and back[2] == key, str(back))
+    c.close()
 
 def run(url, chrome, skip_shots, only=None):
     want = lambda k: not only or k in only
@@ -431,8 +490,8 @@ def run(url, chrome, skip_shots, only=None):
                         ('04-plongee-c-traversee', seg(1, 0.55)), ('05-plongee-d-arrivee-nuit', seg(1, 0.85))]
                 for k, name in enumerate(OBJ):
                     plan.append((f'o{k + 1:02d}-{name}', objs[k]['at']))
-                plan += [('m1-salle1-marche-entre-deux-objets', mid(0, 0.5)), ('m2-salle3-collision-adoucie', mid(8, 0.5)),
-                         ('m3-salle4-la-branche-pousse', mid(13, 0.55))]
+                plan += [('m1-salle1-marche-entre-deux-objets', mid(1, 0.5)), ('m2-salle3-collision-adoucie', mid(FIRST[3], 0.5)),
+                         ('m3-salle4-la-branche-pousse', mid(FIRST[4], 0.55))]
                 for n, i in enumerate(passes):
                     plan.append((f'p{n + 1}-passage-{G[i]["from"]}-{G[i]["to"]}', seg(i, 0.45)))
                 plan += [('p5-passage-5-sortie', seg(len(G) - 2, 0.5)), ('z-sortie', M['total'])]
@@ -440,7 +499,7 @@ def run(url, chrome, skip_shots, only=None):
                 for name, y in plan:
                     go(p, y); done[name] = shot(p, prefix, name)
                 # room 5, progressive decay, side by side
-                tiles = ['data:image/png;base64,' + base64.b64encode(done[f'o{k:02d}-{OBJ[k - 1]}'].read_bytes()).decode() for k in (18, 19, 20, 21)]
+                tiles = ['data:image/png;base64,' + base64.b64encode(done[f'o{k:02d}-{OBJ[k - 1]}'].read_bytes()).decode() for k in range(FIRST[5] + 1, NOBJ + 1)]
                 t = browser.new_page(viewport={'width': 1600, 'height': 500 if prefix == 'desktop' else 870})
                 t.set_content('<body style="margin:0;display:flex;gap:8px;background:#222">' + ''.join(f'<img src="{u}" style="width:394px;object-fit:contain">' for u in tiles) + '</body>')
                 t.wait_for_timeout(400); t.screenshot(path=str(OUT / f'{prefix}-salle5-degradation-progressive.png')); t.close()
@@ -459,8 +518,8 @@ def run(url, chrome, skip_shots, only=None):
             for name, y in (('01-entree', 0), ('02-plongee', seg(1, 0.6)), ('03-salle1-objet1', o['at']),
                             ('04-salle1-entre-deux-objets-avant-seuil', o['a'] + o['p'] + o['m'] * 0.4),
                             ('05-salle1-entre-deux-objets-apres-seuil', o['a'] + o['p'] + o['m'] * 0.6),
-                            ('06-passage-2-3', seg(5, 0.5)), ('07-salle3-vous-etes-ici', objs[12]['at']),
-                            ('08-salle4-realite-augmentee', objs[13]['at']), ('09-salle5-2043', objs[19]['at']), ('10-sortie', M['total'])):
+                            ('06-passage-2-3', seg(5, 0.5)), ('07-salle3-vous-etes-ici', objs[FIRST[4] - 1]['at']),
+                            ('08-salle4-realite-augmentee', objs[FIRST[4]]['at']), ('09-salle5-2043', objs[NOBJ - 2]['at']), ('10-sortie', M['total'])):
                 go(p, y, 400); shot(p, 'reduit', name)
             c.close()
 
@@ -511,7 +570,7 @@ def run(url, chrome, skip_shots, only=None):
                     print(f'  … {prefix} vitesse normale : rafale {n}, y = {round(y)} / {round(total)}', flush=True)
                 if y >= total - 2:
                     break
-            check(f'[{prefix}] vitesse normale (rafales de 3 crans) : la page se pose sur chaque objet — {len(stops_on)}/21 objets, {n} rafales', len(stops_on) == 21, '')
+            check(f'[{prefix}] vitesse normale (rafales de 3 crans) : la page se pose sur chaque objet — {len(stops_on)}/{NOBJ} objets, {n} rafales', len(stops_on) == NOBJ, '')
             check(f'[{prefix}] vitesse normale : jamais arrêtée entre deux objets', not bad, ', '.join(bad[:6]))
             # fast scroll crosses several objects; going back up returns to the previous object
             go(p, objs[1]['at'], 300)
@@ -521,7 +580,7 @@ def run(url, chrome, skip_shots, only=None):
             p.wait_for_timeout(400); p.wait_for_function(SETTLED, timeout=20000)
             y1 = p.evaluate('scrollY')
             check(f'[{prefix}] défilement rapide : 25 crans d’affilée traversent plusieurs objets', y1 - y0 >= 2000, f'{round(y1 - y0)} px parcourus')
-            k = 9
+            k = FIRST[3] + 1
             go(p, objs[k]['a'] + objs[k]['p'] + objs[k]['m'] * 0.4, 100); settle(p)
             p.evaluate('__musee.magnet = true')
             for _ in range(2):
@@ -537,10 +596,10 @@ def run(url, chrome, skip_shots, only=None):
             p.add_style_tag(content=HIDE_CSS)
             M, G, seg, objs = timeline(p)
             worst, fails, covered = {}, [], []
-            for k in range(21):
+            for k in range(NOBJ):
                 go(p, objs[k]['at'], 200)
-                r = 1 if k < 4 else 2 if k < 8 else 3 if k < 13 else 4 if k < 17 else 5
-                i = [0, 4, 8, 13, 17][r - 1]
+                r = max(n for n, f in FIRST.items() if k >= f)
+                i = FIRST[r]
                 if r <= 4:
                     pct = p.evaluate(ACTIVE_JS, r)
                     if pct:
@@ -552,7 +611,7 @@ def run(url, chrome, skip_shots, only=None):
                 vals = p.evaluate(CONTRAST_JS, {'png': base64.b64encode(png).decode(), 'rect': {'x': 0, 'y': 0, 'width': vw, 'height': vh}})
                 p.evaluate("document.documentElement.classList.remove('measure-bg')")
                 medium = OBJ[k].split('-')[1]
-                faded = k >= 19          # 2043 and 2046: the decay is the point; label, date and fragment line must still pass
+                faded = k >= NOBJ - 2    # 2043 and 2046: the decay is the point; label, date and fragment line must still pass
                 for v in vals:
                     key = f'{medium} · {v["what"]}'
                     worst[key] = min(worst.get(key, 99), v['ratio'])
@@ -579,9 +638,9 @@ def run(url, chrome, skip_shots, only=None):
                 shown.append(p.evaluate('__musee.shown()'))
                 lives.add(p.evaluate("document.querySelector('#live').textContent"))
             cards = [s for s in shown if s]
-            check('clavier : flèche bas / espace passent d’un objet au suivant et montrent chaque cartel', len(set(cards)) == 21 and len(cards) == 21, f'{len(set(cards))} cartels')
+            check('clavier : flèche bas / espace passent d’un objet au suivant et montrent chaque cartel', len(set(cards)) == NOBJ and len(cards) == NOBJ, f'{len(set(cards))} cartels')
             check('clavier : la sortie est atteinte', p.evaluate('scrollY') >= p.evaluate('__musee.total') - 2)
-            check('lecteur d’écran : chaque cartel est annoncé (aria-live)', len([t for t in lives if t.startswith('Salle')]) == 21)
+            check('lecteur d’écran : chaque cartel est annoncé (aria-live)', len([t for t in lives if t.startswith('Salle')]) == NOBJ)
             full = p.evaluate("document.querySelector('#live').textContent")
             check('lecteur d’écran : le dernier cartel (2046) est annoncé en entier', 'À vous de le construire' in full, full[:90])
             p.keyboard.press('ArrowUp'); p.wait_for_timeout(400); p.wait_for_function(SETTLED, timeout=15000); p.wait_for_timeout(200); p.evaluate(FRAME)
@@ -604,6 +663,7 @@ def run(url, chrome, skip_shots, only=None):
                 scrollTo(0, y); __musee.applyNow();
                 for (const b of document.querySelectorAll('button, a')) {
                   if (b.closest('.pli-root')) continue;   // Pli (défi Mascotte) : un guide facultatif, pas une commande de visite
+                  if (b.closest('.sim-door, dialog')) continue;   // les portes de simulation (trois cartels) sont facultatives
                   const r = b.getBoundingClientRect(), cs = getComputedStyle(b);
                   let o = 1; for (let e = b; e; e = e.parentElement) o *= +getComputedStyle(e).opacity;
                   if (r.width && r.height && r.bottom > 0 && r.top < innerHeight && cs.visibility !== 'hidden' && o > 0.05) out.push(b.textContent.trim());
@@ -617,13 +677,17 @@ def run(url, chrome, skip_shots, only=None):
             found = [w for w in ('Glissez', 'Survolez', 'Provoque', 'Cliquez', 'Appuyez') if re.search(w, words, re.I)]
             check('aucune consigne d’action (glisser, survoler, provoquer, cliquer)', not found, ', '.join(found))
             alts = p.evaluate("[...document.querySelectorAll('.cartel img')].filter(i => !i.closest('.ghost')).map(i => i.alt.trim().length)")
-            check('chaque image de cartel a un texte alternatif', len(alts) == 21 and min(alts) > 20, f'{len(alts)} images')
+            check('chaque image de cartel a un texte alternatif', len(alts) == NOBJ and min(alts) > 20, f'{len(alts)} images')
             sizes = {f.name: f.stat().st_size for f in (ROOT / 'assets' / 'images').glob('*.webp')}
             check('photos WebP ≤ 200 Ko', max(sizes.values()) <= 200 * 1024, f'max {max(sizes.values()) // 1024} Ko')
             c.close()
         # ---------------- défi Mascotte : Pli, guide du musée ----------------
         for prefix, ctx in (('desktop', DESKTOP), ('mobile', MOBILE), ('reduit', dict(reduced_motion='reduce', **DESKTOP))) if want('pli') else ():
             pli_checks(p_for=lambda n, **k: page_for(n, **k), prefix=prefix, ctx=ctx, check=check, shot=shot, go=go, settle=settle, timeline=timeline)
+
+        # ---------------- mode simulation ----------------
+        for prefix, ctx in (('desktop', DESKTOP), ('mobile', MOBILE), ('reduit', dict(reduced_motion='reduce', **DESKTOP))) if want('simulation') else ():
+            simulation(p_for=lambda n, **k: page_for(n, **k), prefix=prefix, ctx=ctx, check=check, shot=shot, go=go, settle=settle, timeline=timeline)
 
         # ---------------- page de secours ----------------
         if want('secours'):
@@ -645,6 +709,10 @@ def run(url, chrome, skip_shots, only=None):
             for name, y in (('01-entree', 0), ('02-salle3', S[10]), ('03-salle5', S[19])):
                 go(p, y); shot(p, 'sans-webgl', name)
             report.append(f"sans WebGL : scène = {p.evaluate('__musee.scene')}")
+            go(p, p.evaluate("__musee.cardAt['1-3']")); y0 = p.evaluate('scrollY')
+            p.evaluate("__sim.open('clippy')"); p.wait_for_timeout(800); shot(p, 'sans-webgl', '04-simulation-clippy')
+            p.keyboard.press('Escape'); p.wait_for_timeout(400)
+            check('sans WebGL : la simulation s’ouvre et se referme au même endroit', p.evaluate('scrollY') == y0)
             b2.close()
 
     print('\n'.join(report))
@@ -659,6 +727,6 @@ if __name__ == '__main__':
     ap.add_argument('--url', default='http://127.0.0.1:8765/')
     ap.add_argument('--chrome', default=os.environ.get('CHROME_PATH'))
     ap.add_argument('--skip-shots', action='store_true')
-    ap.add_argument('--only', help='molette,vitesse,contraste,clavier,pli,secours,casse')
+    ap.add_argument('--only', help='molette,vitesse,contraste,clavier,pli,simulation,secours,casse')
     a = ap.parse_args()
     run(a.url, a.chrome, a.skip_shots, a.only.split(',') if a.only else None)

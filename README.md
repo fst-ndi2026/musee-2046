@@ -1,20 +1,35 @@
 # Le musée des réussites de l'Humanité · 2006 → 2046
 
 Projet de l'équipe TechNova (FST – Université de Nouakchott) pour la Nuit de l'Info 2026 : une entrée, cinq salles de 2006 à 2046, et une sortie.
-Le visiteur ne fait qu'une chose : **faire défiler** (molette, pavé tactile, doigt). Aucun clic, aucun glisser, aucun bouton à presser (le guide Pli est facultatif).
+Le visiteur ne fait qu'une chose : **faire défiler** (molette, pavé tactile, doigt). Aucun clic, aucun glisser, aucun bouton à presser : la visite est complète au seul défilement (le guide Pli et les trois portes de simulation sont facultatifs).
+
+## Défis → où les voir dans le musée
+
+| Défi | Objet du musée | Où le voir | Dans la simulation |
+|---|---|---|---|
+| **TELEVORA** | Salle 1 · 2006 · *Elephants Dream*, le premier « film ouvert » | 1er objet de la salle 1 (`#salle-1`) | « Entrer dans la simulation » : l'écran de projection de la vidéo TELEVORA (emplacement prêt : indiquer le fichier dans `data-src` de la balise `video` du modèle `tpl-sim-televora`, dans `index.html`) |
+| **Mascotte** (Pli) | Salle 1 · 2007 · Clippy quitte Office | 4e objet de la salle 1 ; Pli guide toute la visite | « Entrer dans la simulation » : le même cartel, un assistant insistant (mode Clippy) à côté de Pli en réglage sobre |
+| **Casse-site** | Salle 2 · 2013 · Breakout dans Google Images | 1er objet de la salle 2 (`#salle-2`) ; aussi « Casser le musée » à la sortie | « Entrer dans la simulation » : le casse-briques `/casse/`, au-dessus du musée |
+
+## Mode simulation
+
+- Trois cartels seulement ont une petite porte **« Entrer dans la simulation »** : un vrai bouton (Tab, Entrée ou Espace), avec un focus visible.
+- La simulation s'ouvre en plein écran au-dessus du musée (`<dialog>` modal : le reste de la page est inerte, le musée ne défile pas derrière).
+- **« Revenir au musée »** ou **Échap** (ou « Retour au musée » dans le casse-briques) : retour exactement à la même position de défilement (position sauvegardée à l'ouverture et rendue au pixel près ; si la fenêtre a changé de taille entre-temps, retour sur le même objet) ; le focus revient sur la porte.
+- Mouvement réduit : la démonstration Clippy s'affiche d'un coup, sans animation. Sans WebGL : les simulations n'en ont pas besoin.
 
 ## Défi Mascotte
 
 **Pli**, le coin corné des archives, revient guider le musée. C'est un petit feuillet de papier au coin replié, coiffé d'un chapeau en papier plié : le coin qu'on cornait dans les livres d'antan pour retrouver sa place, le même que celui d'une page de « La Gazette du Musée ». Il se tient dans un coin de l'écran, parle peu et ne demande jamais rien : la visite se fait toujours au seul défilement.
 
 - Mascotte créée par **abdellahi** (coéquipier, dépôt GitHub `abdellahi123k-gif/practice-nuitinfo`), licence MIT.
-- Fichier source : `mascotte-pli/pli.js` v0.11.0 (démo autonome : `mascotte-pli/pli-demo-autonome.html`), copié dans `vendor/pli/pli.js`. Un seul ajout, marqué `[musée]` : `setHome()`, pour que la page choisisse le coin libre où Pli se tient.
+- Fichier source : `mascotte-pli/pli.js` v0.11.0 (démo autonome : `mascotte-pli/pli-demo-autonome.html`), copié dans `vendor/pli/pli.js`. Deux ajouts, marqués `[musée]` : `setHome()`, pour que la page choisisse le coin libre où Pli se tient, et une marge de 10 px quand il s'adosse au bord (ses bras restent dans l'écran).
 - Branchement sur le modèle de `src/repetition/pli.ts` du même auteur (une seule instance, un contexte par écran, une règle par moment difficile) : `js/pli-musee.js` et `css/pli-musee.css`.
 
 | Exigence du défi | Où la voir |
 |---|---|
 | 1. Mascotte originale, cohérente avec le musée et le sujet | Le coin de page corné, comme celui des coupures de journal de la salle 1 ; il se présente une seule fois à la première visite. |
-| 2. Réactive au contexte (5 situations réelles) | **Arrêt de 20 s sur un cartel** sans défiler → une explication ciblée de l'objet (une par objet). **Remontées répétées** (3 en 90 s) → « Vous êtes en salle 2 sur 5, objet 1 sur 4 ». **Arrivée en salle 5** → pourquoi les souvenirs sont flous. **Défilement très rapide** → « l'arrêt doux vous pose sur chaque objet ». **Sortie** → résumé du parcours (objets vus sur 21, durée, salle manquée). |
+| 2. Réactive au contexte (5 situations réelles) | **Arrêt de 20 s sur un cartel** sans défiler → une explication ciblée de l'objet (une par objet). **Remontées répétées** (3 en 90 s) → « Vous êtes en salle 2 sur 5, objet 1 sur 4 ». **Arrivée en salle 5** → pourquoi les souvenirs sont flous. **Défilement très rapide** → « l'arrêt doux vous pose sur chaque objet ». **Sortie** → résumé du parcours (objets vus sur 24, durée, salle manquée). |
 | 3. Aide réellement utile | « Début de la salle 2 » (passe par l'ancre `#salle-2`), « Objet suivant », « Lire le texte complet » sur téléphone (le cartel affiche alors la version longue), « Lire sans le flou » en salle 5. Au clic sur Pli : « Où en suis-je ? », « Revenir au début de la salle », « Lire ce cartel en entier ». |
 | 4. Contrôle | **Échap** fait taire Pli 15 minutes quand il a parlé de lui-même ; « Chut » (15 min, la session, ou jusqu'au rappel) ; la croix referme la bulle. Clic sur Pli → « Régler Pli : discret ↔ bavard » : un **curseur à trois crans** (silencieux, discret, normal), gardé dans `localStorage` ; « Petit format » pour le réduire ; **mode Clippy** volontairement insistant (il parle à chaque objet), pour comparer. |
 | 5. Accessibilité | Pli est un bouton (Tab, Entrée, raccourci Alt+Maj+B) ; ses messages passent par une région `aria-live` polie, sans voler le focus ; mouvement réduit : il se place sans marcher et sans animation ; il change de coin selon le cartel affiché et sa bulle monte dans la place libre : il ne cache jamais un cartel. |
@@ -28,7 +43,7 @@ Le visiteur ne fait qu'une chose : **faire défiler** (molette, pavé tactile, d
 - Dépôt d'origine : <https://github.com/mohamedElvadhel/ndi2026-casse-site> · version seule en ligne : <https://ndi2026-casse-site.vercel.app>
 - `casse-src/` : copie de ses sources avec les adaptations au musée ; `casse/` : le résultat construit, versionné pour que le musée reste un site statique sans étape de build.
 
-Adaptations : base `/casse/` ; classement gardé sur l'appareil (`localStorage`, aucun appel à `/api`) ; Lexend et palette de l'entrée ; lien de retour ; section « Les salles du musée ».
+Adaptations : base `/casse/` ; classement gardé sur l'appareil (`localStorage`, aucun appel à `/api`) ; Lexend et palette de l'entrée ; un bandeau du musée au-dessus de l'en-tête (le lien de retour et les fichiers `style.css` / `police.woff2` en onglets), pour que l'en-tête tienne sur une ligne dès 1024 px ; section « Les salles du musée ».
 
 Pour reconstruire :
 
@@ -57,8 +72,8 @@ Accès direct : `#salle-1` à `#salle-5`, `#sortie`.
 |---|---|
 | Entrée | Frise 2006 → 2046 sur toute la largeur, nette jusqu'en 2026 puis qui se défait ; sphère de particules sur 2006, entièrement visible. Le texte d'entrée s'efface lentement (7 crans de molette). |
 | Plongée | La frise grossit depuis 2006, la caméra traverse la sphère puis un « 2006 » géant qui glisse vers la gauche ; les étoiles s'étirent en traînées, le ciel passe du clair au bleu nuit. |
-| Salle 1 · 2006 → 2012 | Roue en orbite ; les cartels sont des **coupures de journal** (« La Gazette du Musée », reconstitution), avec photo en trame de points. |
-| Salle 2 · 2013 → 2019 | Cinéma, rail et projecteur ; les cartels sont des **journaux télévisés** (« Musée TV », bandeau « Flash spécial »). |
+| Salle 1 · 2006 → 2012 | Roue en orbite, six objets (Elephants Dream, Pluton, iPhone, Clippy, Bitcoin, Higgs) ; les cartels sont des **coupures de journal** (« La Gazette du Musée », reconstitution), avec photo en trame de points. |
+| Salle 2 · 2013 → 2019 | Cinéma, rail et projecteur, cinq objets (Breakout, ondes gravitationnelles, Accord de Paris, Falcon 9, trou noir) ; les cartels sont des **journaux télévisés** (« Musée TV », bandeau « Flash spécial »). |
 | Salle 3 · 2020 → 2026 | Grille et collisions ; les cartels sont des **pages d'encyclopédie dans un navigateur** (« musee.wiki », domaine fictif). « Vous êtes ici » arrive comme une **notification de téléphone**, puis l'ambiance passe de l'ambre à une aube froide. |
 | Salle 4 · 2027 → 2036 | Une branche pousse et fleurit sur chaque objet ; les cartels sont des **affichages de lunettes de réalité augmentée**. |
 | Salle 5 · 2037 → 2046 | Les souvenirs arrivent du fond et s'effacent ; les cartels sont des **fragments de mémoire** au bord brisé. 2038 et 2041 restent lisibles, 2043 est très abîmé, 2046 presque illisible. |
@@ -79,6 +94,13 @@ Tous les médias sont fictifs et marqués « reconstitution » ; aucun vrai jour
 Les photos d'archive viennent de Wikimedia Commons (domaine public, CC0, CC BY, CC BY-SA) ; chacune est créditée sous l'image et dans [`assets/images/CREDITS.md`](assets/images/CREDITS.md). Elles passent dans la palette de leur salle (trame de points bleu nuit, bichromie argent, bichromie ambre) avec `tools/images.py`. Les souvenirs du futur et « Vous êtes ici » sont des illustrations originales en SVG.
 
 Textes : version longue sur grand écran, version courte sur téléphone.
+
+### Tenir dans l'écran
+
+- Rien ne sort de la fenêtre, de 320 × 568 à 1440 × 900 et au zoom 200 % (vérifié par `tools/debordement.py`).
+- Chaque cartel a une hauteur maximale : l'écran moins l'en-tête, la mini-frise du bas et la mécanique de sa salle. Si son texte ne tient toujours pas, **il défile à l'intérieur** (molette, doigt, ou flèches une fois qu'il a le focus) ; un fondu en haut ou en bas montre qu'il y a une suite ; arrivé au bout, le même geste continue la visite.
+- Fenêtre basse et étroite (téléphone en paysage, zoom 200 %) : les mécaniques s'effacent, le cartel prend la hauteur.
+- Pli : sa bulle ne sort jamais de l'écran (son contenu défile si elle est trop haute) et ne recouvre ni le cartel ni la mini-frise ; sur un très petit écran sans place libre, la mini-frise s'efface le temps de la bulle.
 
 ## Accessibilité
 
@@ -109,7 +131,9 @@ vendor/               three.js r170 et ses modules de post-traitement  ; pli/ (m
 fonts/                Lexend
 casse/                défi Casse-site, construit (servi tel quel)
 casse-src/            sources du jeu (React + Vite), adaptées au musée
+js/sim.js             mode simulation : portes, plein écran, retour à la même position
 tools/captures.py     captures d'écran et vérifications (Playwright)
+tools/debordement.py  audit du débordement : chaque palier, 8 tailles d'écran et le zoom 200 %
 tools/serve.py        serveur local (file d'attente plus longue que http.server)
 tools/images.py       préparation des photos (recadrage, palette de la salle, WebP)
 audit-ux-v3.md        audit de la v3 règle par règle
@@ -127,11 +151,12 @@ audit-ux-v3.md        audit de la v3 règle par règle
 ```sh
 python tools/serve.py
 python tools/captures.py            # option --chrome <chemin> si besoin, --skip-shots pour les seuls tests
+python tools/debordement.py --sim   # ce qui sort de l'écran ou de son conteneur, à chaque palier
 ```
 
 Le script prend les captures, puis vérifie :
-- qu'on traverse tout le musée **avec la seule molette** et que chacun des 21 cartels a été affiché ;
-- qu'à vitesse normale (rafales de 3 crans) la page **se pose sur chacun des 21 objets**, jamais entre deux ;
+- qu'on traverse tout le musée **avec la seule molette** et que chacun des 24 cartels a été affiché ;
+- qu'à vitesse normale (rafales de 3 crans) la page **se pose sur chacun des 24 objets**, jamais entre deux ;
 - qu'un défilement rapide traverse plusieurs objets, et que remonter ramène à l'objet précédent ;
 - le clavier, la pause, les annonces `aria-live`, les commandes cachées ;
 - le **contraste mesuré** des textes de chaque cartel (pixels réels sous le texte), desktop et mobile ;
@@ -139,6 +164,7 @@ Le script prend les captures, puis vérifie :
 - la page de secours quand le moteur de visite ne se charge pas ;
 - Pli (desktop, mobile, mouvement réduit) : chacune des 5 situations le fait parler (le délai d'arrêt est raccourci pour le test), ses aides font la chose, Échap le fait taire, le réglage « discret » reste après rechargement, sa bulle ne recouvre jamais le cartel et ne retient pas la molette, le mode Clippy parle à chaque objet ;
 - Casse-site : le lien de la sortie, une balle lancée et un élément cassé, le score gardé sur l'appareil, le retour au musée ;
+- mode simulation (desktop, mobile, mouvement réduit) : les trois portes au clavier avec un focus visible, la simulation en plein écran, le musée immobile derrière, et le retour (Échap, « Revenir au musée », « Retour au musée » du jeu) à la même position au pixel près, focus rendu à la porte ;
 - qu'il n'y a aucune erreur dans la console.
 
 Pour refaire les photos : `python tools/images.py --src <dossier des originaux>` (les originaux, téléchargés depuis les pages Commons listées dans les crédits, ne sont pas versionnés).

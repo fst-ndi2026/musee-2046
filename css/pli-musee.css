@@ -33,3 +33,19 @@ html .pli-root[data-serre] .pli-bubble:not([data-free]) .pli-paper { max-height:
 /* Salle 5 : lire les souvenirs sans le flou (à la demande, depuis Pli) */
 html.musee-net .r5 .cartel { --d: 0 !important; }
 html .pli-root[data-serre] .pli-bubble:not([data-free]) .pli-sheet { padding-top: 24px; }
+
+/* Finitions dans le musée : pas de petites mains blanches au bord de la feuille, des mots toujours nets
+   (le texte s'affiche d'un coup, sans flou), des liens secondaires à l'encre pleine (contraste ≥ 4,5:1) */
+html .pli-root .pli-hand { display: none; }
+html .pli-root .pli-writing .pli-w { opacity: 1; filter: none; transition: none; }
+html .pli-root .pli-writing :is(.pli-actions, .pli-foot) { opacity: 1; }
+html .pli-root .pli-bubble:not([data-mode]) .pli-link { color: var(--pli-ink); }
+html .pli-root .pli-bubble:not([data-mode]) .pli-why { color: var(--pli-ink); }
+/* La bulle ne dépasse jamais le haut de l'écran : son contenu défile à l'intérieur */
+html .pli-root .pli-screen-body { max-height: max(120px, calc(100dvh - 300px)); }
+html .pli-root[data-haut] .pli-bubble:not([data-free]) .pli-sheet { max-height: var(--mp-max-h); overflow-y: auto; overscroll-behavior: contain; }
+/* Jamais plus large que l'écran (réglages compris) */
+html .pli-root .pli-sheet { max-width: calc(100vw - 20px); }
+html .pli-root .pli-screen, html .pli-root .mp-reglages { max-width: 100%; }
+/* Quand la bulle doit prendre la place de la mini-frise (très petit écran), la mini-frise s'efface le temps de la bulle */
+html.pli-sur-frise .prog.is-on { opacity: 0; transition: none; }

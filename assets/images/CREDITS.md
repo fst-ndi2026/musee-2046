@@ -21,6 +21,6 @@ Toutes ont été recadrées, réduites et passées dans la palette de leur salle
 
 Choix : aucune photo ne montre une personne identifiable (la photo du NIF est recadrée pour ne garder que la chambre et le positionneur de cible), et aucune ne montre de logo de marque.
 
-## Illustrations originales (souvenirs du futur et « Vous êtes ici »)
+## Illustrations originales
 
-`f-*.svg` : dessins originaux faits pour ce musée, dans le style de leur salle. Aucun emprunt.
+`f-*.svg` (souvenirs du futur et « Vous êtes ici »), `s1-elephants.svg`, `s1-clippy.svg` et `s2-breakout.svg` (Elephants Dream, le départ de Clippy, Breakout dans Google Images) : dessins originaux faits pour ce musée, dans le style de leur salle. Aucun emprunt : ni image du film, ni personnage, ni capture d'écran ; le trombone est un simple trombone de bureau.

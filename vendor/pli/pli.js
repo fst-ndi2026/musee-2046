@@ -9,8 +9,8 @@
  *
  * Licence : MIT. Personnage original (aucune reprise d'un personnage existant).
  *
- * Copie de la v0.11.0 (mascotte-pli/pli.js) pour le musée. Seul ajout, marqué [musée] : setHome(),
- * pour que la page choisisse le coin libre où Pli se tient. Le reste du fichier est inchangé.
+ * Copie de la v0.11.0 (mascotte-pli/pli.js) pour le musée. Ajouts marqués [musée] : setHome(), pour que la page
+ * choisisse le coin libre où Pli se tient, et une marge de 10 px quand il s'adosse au bord. Le reste est inchangé.
  */
 (function (global) {
   'use strict';
@@ -759,7 +759,8 @@
     function clampX(x) { return Math.max(4, Math.min(x, vw() - charW() - 4)); }
     // [musée] place imposée par la page hôte (setHome) : un coin libre, qui ne cache pas le contenu
     var hostHome = null;
-    function edgeX() { return (hostHome != null ? hostHome < 0.5 : homeSide() === 'left') ? 0 : vw() - charW(); }   // adossé au bord
+    // [musée] adossé au bord, avec une marge : ses bras ne sortent pas de l'écran
+    function edgeX() { return (hostHome != null ? hostHome < 0.5 : homeSide() === 'left') ? 10 : vw() - charW() - 10; }
     function homeX() {
       if (hostHome != null) return clampX(hostHome * (vw() - charW()));
       if (typeof L.homeFrac === 'number') return clampX(L.homeFrac * (vw() - charW()));   // l'utilisateur l'a déplacé

@@ -2,11 +2,14 @@
 const dot = (x, y, r = 1.6) => `<circle cx="${x}" cy="${y}" r="${r}" fill="currentColor" stroke="none"/>`;
 const I = {
   // salle 1
+  film: '<rect x="6" y="10" width="36" height="28" rx="2"/><path d="M6 16h36M6 32h36M12 10v6M20 10v6M28 10v6M36 10v6M12 32v6M20 32v6M28 32v6M36 32v6"/><path d="M21 20.5l7 3.5-7 3.5z"/>',
+  trombone: '<path d="M30 34V14a6 6 0 0 0-12 0v22a9 9 0 0 0 18 0V18" /><path d="M8 40L40 8" stroke-dasharray="2 3"/>',
   pluton: '<circle cx="24" cy="24" r="7"/><ellipse cx="24" cy="24" rx="20" ry="7" stroke-dasharray="2 4" transform="rotate(-17 24 24)"/>' + dot(24, 24, 2),
   iphone: '<rect x="13" y="4" width="22" height="40" rx="5"/><path d="M21 8h6"/><circle cx="24" cy="25" r="5" stroke-dasharray="2 2.5"/>' + dot(24, 25),
   bitcoin: '<path d="M12 4h17l8 8v32H12z"/><path d="M29 4v8h8"/><rect x="17" y="21" width="8" height="5" rx="2.5"/><rect x="23" y="29" width="8" height="5" rx="2.5"/><path d="M17 16h12M17 39h14"/>',
   higgs: '<circle cx="24" cy="24" r="17"/><path d="M7 24h12M29 24h12M24 7v12M24 29v12" stroke-dasharray="2 2.5"/><path d="M14 14l5 5M34 34l-5-5M34 14l-5 5M14 34l5-5"/>' + dot(24, 24, 3.2),
   // salle 2
+  briques: '<rect x="6" y="8" width="11" height="6" rx="1"/><rect x="19" y="8" width="11" height="6" rx="1"/><rect x="32" y="8" width="11" height="6" rx="1"/><rect x="6" y="17" width="11" height="6" rx="1"/><rect x="32" y="17" width="11" height="6" rx="1"/><path d="M15 40h18"/>' + dot(26, 31, 2.4),
   ondes: '<circle cx="20" cy="24" r="3"/><circle cx="28" cy="24" r="3"/><path d="M12 14a14 14 0 0 0 0 20M36 14a14 14 0 0 1 0 20M6 9a21 21 0 0 0 0 30M42 9a21 21 0 0 1 0 30"/>',
   paris: '<circle cx="24" cy="24" r="16"/><path d="M8 24h32M24 8c-6 5-6 27 0 32M24 8c6 5 6 27 0 32"/><path d="M15 36l18-24" stroke-dasharray="2 3"/>',
   fusee: '<path d="M24 4c4 4 6 10 6 17v14H18V21c0-7 2-13 6-17z"/><path d="M18 28l-5 5v6l5-3M30 28l5 5v6l-5-3"/><path d="M8 44h32"/><path d="M22 38v3M26 38v3" stroke-dasharray="1.5 2"/>',

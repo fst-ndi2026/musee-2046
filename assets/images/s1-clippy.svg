@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480"><rect width="640" height="480" fill="#e7e9ee"/>
+<g fill="none" stroke="#0b1630" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+<!-- an office window -->
+<rect x="40" y="46" width="560" height="388" rx="8"/><path d="M40 92h560"/>
+<path d="M560 60l18 18M578 60l-18 18"/>
+<g fill="#0b1630" stroke="none"><circle cx="66" cy="69" r="7"/><circle cx="90" cy="69" r="7"/><circle cx="114" cy="69" r="7"/></g>
+<path d="M80 136h220M80 168h250M80 200h200M80 232h240M80 264h150" stroke-dasharray="14 9"/>
+<!-- a plain paperclip, set aside -->
+<path d="M418 352V170a34 34 0 0 1 68 0v190a52 52 0 0 1-104 0V196" stroke-width="9"/>
+<!-- a crossed-out speech bubble -->
+<path d="M280 300h92a14 14 0 0 1 14 14v46a14 14 0 0 1-14 14h-48l-24 20v-20h-20a14 14 0 0 1-14-14v-46a14 14 0 0 1 14-14z"/>
+<path d="M300 322h56M300 344h38"/><path d="M262 398L392 288" stroke-width="6"/>
+<!-- the switch, off -->
+<rect x="80" y="330" width="96" height="48" rx="24"/><circle cx="104" cy="354" r="16" fill="#0b1630"/>
+</g></svg>

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480"><rect width="640" height="480" fill="#e7e9ee"/>
+<g fill="none" stroke="#0b1630" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+<rect x="40" y="40" width="560" height="400" rx="6"/>
+<path d="M40 92h560M40 388h560"/>
+<g fill="#0b1630" stroke="none"><rect x="62" y="56" width="26" height="22" rx="3"/><rect x="132" y="56" width="26" height="22" rx="3"/><rect x="202" y="56" width="26" height="22" rx="3"/><rect x="272" y="56" width="26" height="22" rx="3"/><rect x="342" y="56" width="26" height="22" rx="3"/><rect x="412" y="56" width="26" height="22" rx="3"/><rect x="482" y="56" width="26" height="22" rx="3"/><rect x="552" y="56" width="26" height="22" rx="3"/>
+<rect x="62" y="402" width="26" height="22" rx="3"/><rect x="132" y="402" width="26" height="22" rx="3"/><rect x="202" y="402" width="26" height="22" rx="3"/><rect x="272" y="402" width="26" height="22" rx="3"/><rect x="342" y="402" width="26" height="22" rx="3"/><rect x="412" y="402" width="26" height="22" rx="3"/><rect x="482" y="402" width="26" height="22" rx="3"/><rect x="552" y="402" width="26" height="22" rx="3"/></g>
+<!-- a wireframe being modelled: a sphere-like mesh on a turntable -->
+<ellipse cx="220" cy="240" rx="96" ry="96"/><ellipse cx="220" cy="240" rx="40" ry="96"/><ellipse cx="220" cy="240" rx="96" ry="34"/><path d="M124 240h192M220 144v192" stroke-dasharray="6 8"/>
+<ellipse cx="220" cy="352" rx="120" ry="18"/>
+<g fill="#0b1630" stroke="none"><circle cx="220" cy="144" r="7"/><circle cx="316" cy="240" r="7"/><circle cx="124" cy="240" r="7"/><circle cx="260" cy="212" r="7"/><circle cx="180" cy="270" r="7"/></g>
+<!-- open production files -->
+<path d="M384 150h64l14 16h74v120H384z"/><path d="M404 196h112M404 222h112M404 248h80" stroke-dasharray="10 8"/>
+<circle cx="470" cy="330" r="30"/><path d="M462 320a12 12 0 1 0 0 20M486 320a12 12 0 1 0 0 20" stroke-width="5"/>
+</g></svg>

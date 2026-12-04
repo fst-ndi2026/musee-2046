@@ -12,11 +12,23 @@ type Props = { dark: boolean; onToggleTheme: () => void };
 export function SiteHeader({ dark, onToggleTheme }: Props) {
   const { t, lang, setLang } = useI18n();
   return (
-    <header className="site-header">
+    <>
+    {/* Bandeau du musée, au-dessus de l'en-tête : le retour (jamais une brique) et les fichiers de la page, en onglets. */}
+    <div className="museum-strip">
       {/* Pas de data-brick : la balle ne doit jamais casser le chemin du retour. */}
       <a href="../" className="museum-back">
         {t('museum.back')}
       </a>
+      <div className="file-tabs">
+        <span className="file-chip" data-brick data-effect="stylesheet" data-label="style.css" dir="ltr">
+          style.css
+        </span>
+        <span className="file-chip" data-brick data-effect="font" data-label="la police" dir="ltr">
+          police.woff2
+        </span>
+      </div>
+    </div>
+    <header className="site-header">
 
       <a href="#accueil" className="logo" data-brick data-hp="2" data-effect="title" data-label="le logo">
         Casse<span aria-hidden="true">/</span>site
@@ -59,13 +71,8 @@ export function SiteHeader({ dark, onToggleTheme }: Props) {
         >
           {dark ? t('theme.toLight') : t('theme.toDark')}
         </button>
-        <span className="file-chip" data-brick data-effect="stylesheet" data-label="style.css" dir="ltr">
-          style.css
-        </span>
-        <span className="file-chip" data-brick data-effect="font" data-label="la police" dir="ltr">
-          police.woff2
-        </span>
       </div>
     </header>
+    </>
   );
 }

@@ -202,7 +202,7 @@ export function createRooms({ reduce, mobile }) {
   SLIDE = mobile ? 48 : 120; REDUCE = reduce;
   const R = (n) => document.querySelector(`.r${n}`);
   const fns = [null, wheel(R(1)), rail(R(2)), grid(R(3)), tree(R(4), mobile), depth(R(5), reduce)];
-  const count = [0, 4, 4, 5, 4, 4];
+  const count = fns.map((f, r) => (r ? cartelsOf(R(r)).length : 0));
   return {
     count,
     update: (r, pos, intro) => fns[r](pos, intro) || {}

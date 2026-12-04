@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540"><rect width="960" height="540" fill="#05070b"/>
+<g fill="none" stroke="#d9e6f4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<!-- search bar -->
+<rect x="300" y="56" width="360" height="36" rx="18"/><circle cx="630" cy="74" r="8"/><path d="M636 80l7 7"/><path d="M322 74h140" stroke-dasharray="10 8" opacity=".7"/>
+<!-- image results, now bricks -->
+<g transform="translate(0 12)"><g fill="#26303d">
+<rect x="110" y="110" width="140" height="70" rx="4"/><rect x="262" y="110" width="140" height="70" rx="4"/><rect x="414" y="110" width="140" height="70" rx="4"/><rect x="566" y="110" width="140" height="70" rx="4"/><rect x="718" y="110" width="140" height="70" rx="4"/>
+<rect x="110" y="192" width="140" height="70" rx="4"/><rect x="414" y="192" width="140" height="70" rx="4"/><rect x="566" y="192" width="140" height="70" rx="4"/>
+<rect x="262" y="274" width="140" height="70" rx="4"/><rect x="718" y="274" width="140" height="70" rx="4"/>
+</g>
+<g stroke-width="2.4" opacity=".75"><path d="M126 166l30-30 22 18 16-12 40 24M278 166l40-36 30 26 38-14M430 166l26-22 26 22 26-30 30 30M582 166l50-40 58 40M734 166l30-24 26 16 52-12"/>
+<path d="M126 248l34-26 28 22 46-30M430 248l40-34 28 18 40-14M582 248l26-20 30 16 52-30M278 330l40-30 30 22 38-18M734 330l34-28 26 16 48-14"/></g>
+</g><!-- broken pieces -->
+<path d="M270 206l22 10-8 16M300 226l14-6M720 200l16 14M736 238l10-12" opacity=".6"/>
+<!-- ball and paddle -->
+<circle cx="520" cy="392" r="12" fill="#ffffff"/><path d="M470 440l50-48" stroke-dasharray="4 10" opacity=".7"/>
+<rect x="420" y="470" width="180" height="16" rx="8" fill="#d9e6f4"/>
+</g></svg>

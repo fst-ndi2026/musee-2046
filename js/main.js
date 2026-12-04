@@ -13,6 +13,7 @@
    - prefers-reduced-motion: no smoothing, no magnet, no glide, objects change at once (same plateaus). */
 import { paintIcons } from './icons.js';
 import { createRooms, cartelVis } from './rooms.js';
+import './sim.js';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -27,6 +28,7 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const mobile = matchMedia('(max-width: 760px)').matches;
 const touch = matchMedia('(pointer: coarse)').matches;
 const root = document.documentElement;
+const simOpen = () => root.classList.contains('sim-open');
 
 /* lengths, in wheel notches (CRAN) */
 const LEN = { entry: 7, dive: 14, intro: 4, move: 3, pass: 10, out: 12, exit: 8 };
@@ -132,7 +134,7 @@ function plateauOf(card) {
 }
 
 /* ---------- timeline ---------- */
-let U = 800, CRAN = 100, segs = [], stops = [], goStops = [], rests = [], total = 0, yearKeys = [], orb = { x: 0, y: 0, r: 60 };
+let U = 800, CRAN = 100, segs = [], stops = [], goStops = [], rests = [], total = 0, yearKeys = [], orb = { x: 0, y: 0, r: 60 }, cardAt = {};
 function layout() {
   const keep = total ? scrollY / total : 0;
   U = innerHeight; CRAN = touch ? U / 8 : 100;
@@ -151,7 +153,7 @@ function layout() {
     objs.forEach((o, i) => {
       o.a = o0; o0 += o.p + o.m;
       o.at = o.a + Math.min(C(1), o.p * 0.15);           // where a keyboard step or the magnet lands
-      stops.push(o.at); rests.push({ a: o.a, b: o.a + o.p, at: o.at });
+      stops.push(o.at); rests.push({ a: o.a, b: o.a + o.p, at: o.at }); cardAt[`${r}-${i}`] = o.at;
       lastYear = Math.max(lastYear, +cards[r][i].dataset.year);
       yearKeys.push([o.at, lastYear]);
     });
@@ -170,9 +172,60 @@ function layout() {
   orb = { x: o.left + o.width / 2, y: o.top + o.height / 2, r: o.width * 0.42 };
   frise.style.transformOrigin = `${orb.x - fr.left}px ${orb.y - fr.top}px`;
   scene?.resize();
-  if (keep > 0) { scrollTo(0, keep * total); dispY = keep * total; }
+  if (keep > 0 && !simOpen()) { scrollTo(0, keep * total); dispY = keep * total; }
   dirty = true;
+  fitCartels();
 }
+
+/* ---------- a cartel too long for the screen scrolls inside itself ----------
+   Its height is capped in CSS (the screen minus the landmarks and the mechanic). When the text still does not fit,
+   the cartel becomes a scrolling region: wheel, finger or arrow keys (it takes the focus) move its text first;
+   at its top or bottom the same gesture goes on moving the visit. A fade at the top / bottom says there is more. */
+function fitCartels() { cards.forEach((list) => list.forEach(fitCartel)); }
+function fitCartel(c) {
+  {
+    // the content's real height (the corner marks of the AR glasses stick out on purpose: not counted)
+    const cr = c.getBoundingClientRect(), cs = getComputedStyle(c);
+    let low = cr.top;
+    for (const k of c.children) {
+      if (k.classList.contains('m-c') || k.classList.contains('sr-only')) continue;
+      const kr = k.getBoundingClientRect(); if (kr.height) low = Math.max(low, kr.bottom);
+    }
+    const need = low - cr.top - c.clientTop + c.scrollTop + parseFloat(cs.paddingBottom);
+    const over = need > c.clientHeight + 2;
+    c.classList.toggle('c-scroll', over);
+    if (over) {
+      c.tabIndex = 0;
+      c.setAttribute('role', 'region');
+      c.setAttribute('aria-label', `Cartel : ${(c.querySelector('h3')?.textContent || '').replace(/\s*\(titre effacé\)/, '').trim()} (texte à faire défiler)`);
+    } else if (c.hasAttribute('tabindex')) { c.removeAttribute('tabindex'); c.removeAttribute('role'); c.removeAttribute('aria-label'); c.scrollTop = 0; }
+    shade(c);
+  }
+}
+function shade(c) {
+  const more = c.classList.contains('c-scroll');
+  c.classList.toggle('c-more-top', more && c.scrollTop > 2);
+  c.classList.toggle('c-more-bot', more && c.scrollTop + c.clientHeight < c.scrollHeight - 2);
+}
+const atEdge = (c, dir) => (dir > 0 ? c.scrollTop + c.clientHeight >= c.scrollHeight - 1 : c.scrollTop <= 0);
+cards.forEach((list) => list.forEach((c) => {
+  c.addEventListener('scroll', () => shade(c), { passive: true });
+  // at its edge, the wheel goes on with the visit (the cartel itself never lets the scroll leak: overscroll contained)
+  c.addEventListener('wheel', (e) => {
+    if (!c.classList.contains('c-scroll') || e.ctrlKey) return;
+    const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1);
+    if (dy && atEdge(c, Math.sign(dy))) { e.preventDefault(); scrollBy(0, dy); }
+  }, { passive: false });
+  let ty = null;
+  c.addEventListener('touchstart', (e) => { ty = e.touches[0].clientY; }, { passive: true });
+  c.addEventListener('touchmove', (e) => {
+    if (ty === null || !c.classList.contains('c-scroll')) return;
+    const y = e.touches[0].clientY, dy = ty - y; ty = y;
+    if (dy && atEdge(c, Math.sign(dy))) scrollBy(0, dy);
+  }, { passive: true });
+}));
+document.fonts?.ready.then(() => fitCartels());
+addEventListener('load', () => fitCartels());
 
 /* scroll y → where we are */
 function stateAt(y) {
@@ -253,11 +306,17 @@ $$('[data-go]').forEach((b) => b.addEventListener('click', (e) => { e.preventDef
 $$('[data-step]').forEach((b) => b.addEventListener('click', () => step(+b.dataset.step)));
 $$('[data-pause]').forEach((b) => b.addEventListener('click', () => setPaused(!paused)));
 addEventListener('keydown', (e) => {
+  if (simOpen()) return;
   stopGlide();
   if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
   if (e.target.closest?.('input, textarea, select')) return;
   const onButton = e.target.closest?.('button, a');
   const k = e.key;
+  const inCard = e.target.closest?.('.cartel.c-scroll');
+  if (inCard) {
+    const dir = { ArrowDown: 1, PageDown: 1, ' ': e.shiftKey ? -1 : 1, ArrowUp: -1, PageUp: -1 }[k];
+    if (dir && !atEdge(inCard, dir) && !onButton) return;      // the browser scrolls the cartel
+  }
   if (k === 'ArrowDown' || k === 'PageDown' || k === 'ArrowRight' || (k === ' ' && !e.shiftKey && !onButton)) { e.preventDefault(); step(1); }
   else if (k === 'ArrowUp' || k === 'PageUp' || k === 'ArrowLeft' || (k === ' ' && e.shiftKey && !onButton)) { e.preventDefault(); step(-1); }
   else if (k === 'Home' && !onButton) { e.preventDefault(); go(0); }
@@ -267,8 +326,11 @@ addEventListener('keydown', (e) => {
 // a focused element that is not on screen (Tab to the exit button, a heading…) brings its room
 document.addEventListener('focusin', (e) => {
   if (performance.now() < ignoreFocusUntil) return;
+  if (simOpen()) return;
   const r = roomEls.findIndex((el) => el && el.contains(e.target));
-  if (r > 0 && cur.room !== r) glideTo(goStops[r]);
+  const card = e.target.closest?.('.cartel'), i = card && r > 0 ? cards[r].indexOf(card) : -1;
+  if (i >= 0 && cur.card !== `${r}-${i}`) glideTo(cardAt[`${r}-${i}`]);
+  else if (r > 0 && cur.room !== r) glideTo(goStops[r]);
   else if (entry.contains(e.target) && scrollY > U * 0.4) glideTo(0);
 });
 let rT = 0; addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(layout, 120); });
@@ -410,7 +472,11 @@ function apply(st, yNow) {
     seen.add(card);
     if (cur.card !== null || scrollY > 0) live.textContent = cartelText(r, i);
   }
-  if (card && card !== cur.card) { cur.card = card; signal('cartel'); }
+  if (card && card !== cur.card) {
+    const prev = cur.card && __cardEl(cur.card);
+    if (prev && prev.scrollTop) { prev.scrollTop = 0; shade(prev); }
+    cur.card = card; fitCartel(__cardEl(card)); signal('cartel');
+  }
 
   // --- progress mini-frise: year, room, object
   const yr = yearAt(yNow);
@@ -435,6 +501,8 @@ function apply(st, yNow) {
   if (reduce) { sceneSt.warp = 0; sceneSt.pal = Math.round(sceneSt.pal); sceneSt.k = Math.round(sceneSt.k); sceneSt.oxA = sceneSt.oxB = 0; }
 }
 
+function __cardEl(key) { const [r, i] = String(key).split('-').map(Number); return cards[r]?.[i] ?? null; }
+
 /* what the guide (js/pli-musee.js) listens to: the room or the cartel on show has changed */
 function signal(kind) {
   document.dispatchEvent(new CustomEvent('musee:etat', { detail: { kind, room: cur.room, card: cur.card } }));
@@ -451,7 +519,7 @@ function frame(now) {
     if (t >= 1) anim = null;
   }
   // the soft magnet: once the visitor has stopped scrolling between two plateaus
-  if (!reduce && !anim && !settled && !touching && now - lastUser > 160) { settled = true; if (magnetOn) magnet(); }
+  if (!reduce && !anim && !settled && !touching && now - lastUser > 160) { settled = true; if (magnetOn && !simOpen()) magnet(); }
   // what is drawn follows a smoothed copy of the scroll position
   const target = scrollY;
   if (reduce) dispY = target;
@@ -483,8 +551,11 @@ window.__musee = {
   stateAt, seen, scene: !!scene, cards: cards.map((c) => c.length), inRest,
   // for the guide: where the visitor is, and the same moves as the keyboard controls
   get room() { return cur.room; }, get card() { return cur.card; }, get reduce() { return reduce; }, get mobile() { return mobile; },
-  cardEl(key) { const [r, i] = String(key).split('-').map(Number); return cards[r]?.[i] ?? null; },
-  go, step,
+  cardEl: __cardEl,
+  go, step, fitCartels,
+  // back on an object (after a simulation, when the window changed size meanwhile)
+  toCard(key) { if (cardAt[key] !== undefined) { anim = null; scrollTo(0, cardAt[key]); } },
+  get cardAt() { return cardAt; },
   applyNow() { dispY = scrollY; apply(stateAt(dispY), dispY); appliedY = dispY; },
   // which cartel is really on screen right now (its room and itself fully opaque)
   shown() {
