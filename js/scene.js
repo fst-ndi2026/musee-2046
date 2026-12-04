@@ -260,7 +260,7 @@ export function createScene(canvas, { mobile, reduce }) {
   /* mission F: room 1 is a gallery (js/galerie.js); the cloud of room 1 becomes the orrery at the far end */
   const gallery = createGallery({ scene, mobile, reduce });
   const baseCam = new THREE.Vector3(), camDelta = new THREE.Vector3();
-  let lastGr = { g: 0, drive: false };
+  let lastGr = { g: 0, drive: false, ink: 0, dark: 0 };
 
   function puffTexture() {
     const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
@@ -353,19 +353,18 @@ export function createScene(canvas, { mobile, reduce }) {
       u.uOffA.value.add(camDelta); u.uOffB.value.add(camDelta);
     }
     if (gr.g > 0.001) {
-      const O = gallery.orrery, sc = 0.2;
-      if (z < 1) { u.uOffB.value.lerp(O, gr.g); u.uScB.value = lerp(u.uScB.value, sc, gr.g); }
-      else {
-        if (st.from === 1) { u.uOffA.value.lerp(O, gr.g); u.uScA.value = lerp(u.uScA.value, sc, gr.g); }
-        if (st.to === 1) { u.uOffB.value.lerp(O, gr.g); u.uScB.value = lerp(u.uScB.value, sc, gr.g); }
-      }
+      // each room of the past shows its cloud as its central work (room 1 the orrery, 2 the black holes, 3 the ring)
+      const SA = gallery.sculpture(z < 1 ? 0 : st.from), SB = gallery.sculpture(z < 1 ? 1 : st.to);
+      if (SA) { u.uOffA.value.lerp(SA.p, gr.g); u.uScA.value = lerp(u.uScA.value, SA.sc, gr.g); }
+      if (SB) { u.uOffB.value.lerp(SB.p, gr.g); u.uScB.value = lerp(u.uScB.value, SB.sc, gr.g); }
       halo.visible = halo.visible && gr.g < 0.5; flashSprite.material.opacity *= 1 - gr.g;
     }
     bloom.threshold = lerp(0.55, 1.0, P.light);
     bloom.strength = P.bloom * (1 - P.light) + u.uFlash.value * 0.08;
     // the white gallery: (almost) no bloom
-    if (gr.g > 0.001) { bloom.strength *= 1 - 0.97 * gr.g; bloom.threshold = lerp(bloom.threshold, 1.0, gr.g); }
-    u.uInk.value = gr.g;
+    // the white rooms: (almost) no bloom; the projection room keeps a little, for its screens and aisle lights
+    if (gr.g > 0.001) { const w = gr.g * (1 - (gr.dark || 0) * 0.6); bloom.strength *= 1 - 0.97 * w; bloom.threshold = lerp(bloom.threshold, 1.0, w); }
+    u.uInk.value = gr.ink ?? 0;
     composer.render();
   }
 

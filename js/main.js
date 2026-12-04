@@ -417,7 +417,10 @@ function apply(st, yNow) {
   if (st.t === 'dive') setFly('2006', 'Salle 1 · Le monde se connecte', clamp((d - 0.18) / 0.74), `rgba(10, 22, 52, ${(0.35 + 0.6 * smooth(0.3, 0.6, d)).toFixed(2)})`);
   else if (st.t === 'pass') {
     const R = ROOMS[st.to], fills = [null, null, 'rgba(14,16,22,.92)', 'rgba(70,24,4,.92)', 'rgba(16,70,40,.9)', 'rgba(235,235,230,.95)'];
-    setFly(String(R.from), `Salle ${st.to} · ${R.name} · ${R.from} → ${R.to}`, clamp((st.q - 0.04) / 0.9), fills[st.to]);
+    // in the gallery the doors carry the rooms' names: no flying year between rooms 1, 2, 3; after the present wall it
+    // comes once the wall has broken
+    const k = !scene ? clamp((st.q - 0.04) / 0.9) : st.from <= 2 ? 0 : clamp((st.q - 0.5) / 0.46);
+    if (k > 0) setFly(String(R.from), `Salle ${st.to} · ${R.name} · ${R.from} → ${R.to}`, k, fills[st.to]); else setFly('', '', 0);
   } else setFly('', '', 0);
 
   // --- rooms
@@ -501,13 +504,17 @@ function apply(st, yNow) {
   if (reduce) { sceneSt.warp = 0; sceneSt.pal = Math.round(sceneSt.pal); sceneSt.k = Math.round(sceneSt.k); sceneSt.oxA = sceneSt.oxB = 0; }
   // mission F: room 1 is a gallery (only with WebGL; without it the flat version stays)
   sceneSt.gal = st.t === 'dive' ? { t: 'dive', d }
-    : st.t === 'room' && st.r === 1 ? { t: 'room', pos: st.pos, intro: st.intro, aim: galAim }
-    : st.t === 'pass' && st.from === 1 ? { t: 'pass', q: st.q, aim: galAim } : { t: 'none' };
+    : st.t === 'room' && st.r <= 3 ? { t: 'room', r: st.r, pos: st.pos, intro: st.intro, aim: galAim }
+    : st.t === 'pass' && st.from <= 3 ? { t: 'pass', from: st.from, q: st.q, aim: galAim } : { t: 'none' };
   if (scene) {
-    const on = (st.t === 'dive' && d > 0.62) || (st.t === 'room' && st.r === 1) || (st.t === 'pass' && st.from === 1 && st.q < 0.42);
+    // F2: rooms 1 → 3 are one gallery, up to the present wall (it breaks on the way to room 4)
+    const on = (st.t === 'dive' && d > 0.62) || (st.t === 'room' && st.r <= 3) || (st.t === 'pass' && st.from <= 2) || (st.t === 'pass' && st.from === 3 && st.q < 0.45);
     document.body.classList.toggle('galerie', on);
-    // desktop: the cartel goes to the side opposite the painting (paintings alternate: right wall first)
-    if (st.t === 'room' && st.r === 1) document.body.classList.toggle('galerie-g', Math.round(st.pos) % 2 === 0);
+    // the projection room is dark: the interface turns light there
+    const sombre = (st.t === 'room' && st.r === 2) || (st.t === 'pass' && ((st.from === 1 && st.q >= 0.75) || (st.from === 2 && st.q < 0.75)));
+    document.body.classList.toggle('galerie-sombre', on && sombre);
+    // desktop: the cartel goes to the side opposite the work (works alternate: right wall first)
+    if (st.t === 'room' && st.r <= 3) document.body.classList.toggle('galerie-g', Math.round(st.pos) % 2 === 0);
   }
 }
 
@@ -515,10 +522,10 @@ function apply(st, yNow) {
    between the header and the cartel (narrow screens), and never under Pli's bubble when it is open. */
 const narrowMQ = matchMedia('(max-width: 760px)'), hdEl = $('.hd');
 let aimCache = { k: -1, t: 0, r: null };
-function galAim(k) {
+function galAim(r, k) {
   const now = performance.now();
-  if (aimCache.k === k && now - aimCache.t < 120) return aimCache.r;
-  const W = innerWidth, H = innerHeight, c = cards[1][k];
+  if (aimCache.k === `${r}-${k}` && now - aimCache.t < 120) return aimCache.r;
+  const W = innerWidth, H = innerHeight, c = cards[r]?.[k];
   if (!c) return null;
   const top = hdEl.getBoundingClientRect().bottom + 10;
   const bottom = (prog.classList.contains('is-on') ? prog.getBoundingClientRect().top - 30 : H - 10);
@@ -548,7 +555,7 @@ function galAim(k) {
   if (extra > 0) { R.l += extra * (narrowMQ.matches ? 0.3 : 0.12); R.r = R.l + maxW; }
   if (!narrowMQ.matches && !bub) { R.t += H * 0.04; R.b -= H * 0.01; }   // air above and below the work
   if (R.r - R.l < 40 || R.b - R.t < 30) R = null;
-  aimCache = { k, t: now, r: R };
+  aimCache = { k: `${r}-${k}`, t: now, r: R };
   return R;
 }
 
