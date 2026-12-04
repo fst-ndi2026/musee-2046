@@ -5,7 +5,7 @@ Usage (serveur lancé : python tools/serve.py) :
 Captures : captures/galerie/F1b-*.png (préfixe : variable GALERIE_PREFIXE). Sort en erreur si une vérification échoue ou si la console a une erreur.
 
 Vérifications :
-- sur chaque tableau de la salle 1, à 9 tailles : le tableau est entier à l'écran, sous l'en-tête, au-dessus de la
+- sur chaque œuvre des salles 1 à 3 (la galerie), à 9 tailles : le tableau est entier à l'écran, sous l'en-tête, au-dessus de la
   mini-frise, ne touche ni le cartel ni la bulle de Pli (bulle ouverte et fermée), et garde une taille lisible ;
 - continuité : de la fin de la plongée à la salle 2, pas à pas, la caméra (position, cap, champ, zoom, décalage)
   ne fait aucun saut ;
@@ -38,16 +38,16 @@ SHOTS = {'1280x800': 'bureau-1280', '633x585': '633x585', '390x844': 'mobile-390
 
 # what lies on the screen around the painting on show
 LAYOUT_JS = r'''
-(k) => {
+([r, k]) => {
   const R = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return r.width ? { l: r.left, t: r.top, r: r.right, b: r.bottom } : null; };
   const bub = document.querySelector('.pli-root .pli-bubble:not([hidden])');
   const parts = bub ? ['.pli-sheet', '.pli-sheet-hat'].map((s) => R(bub.querySelector(s))).filter(Boolean) : [];
   const B = parts.length ? { l: Math.min(...parts.map((x) => x.l)), t: Math.min(...parts.map((x) => x.t)), r: Math.max(...parts.map((x) => x.r)), b: Math.max(...parts.map((x) => x.b)) } : null;
   const p = __musee.paint();
   const prog = document.querySelector('#prog.is-on');
-  return { paint: p && { l: p.x, t: p.y, r: p.x + p.w, b: p.y + p.h, k: p.k }, card: R(__musee.cardEl('1-' + k)), hd: R(document.querySelector('.hd')),
+  return { paint: p && { l: p.x, t: p.y, r: p.x + p.w, b: p.y + p.h, k: p.k, room: p.r }, card: R(__musee.cardEl(r + '-' + k)), hd: R(document.querySelector('.hd')),
            prog: prog && R(prog), bubble: B, shown: __musee.shown(), W: innerWidth, H: innerHeight,
-           head: +getComputedStyle(document.querySelector('.r1 .room-head')).opacity };
+           head: +getComputedStyle(document.querySelector('.r' + r + ' .room-head')).opacity };
 }
 '''
 
@@ -116,22 +116,22 @@ def run(url, chrome, skip_shots, views=None, parts=None):
                 c, p = page(tag, ctx)
             except Exception as e:
                 errors.append(f'[{tag}] ouverture : {str(e)[:120]}'); continue
-            n = p.evaluate('__musee.cards[1]')
+            counts = p.evaluate('__musee.cards')     # works per room: rooms 1 → 3 are the gallery (F2)
             for bubble in (True, False):
                 if not bubble:
                     p.evaluate('window.__pli && __pli.pli.close()')
-                for k in range(n):
-                    if bubble and k > 0 and tag not in SHOTS:
-                        continue                  # the bubble checks: first painting everywhere, all of them on the shot sizes
-                    y = p.evaluate(f"__musee.cardAt['1-{k}']")
+                for r, k in [(r, k) for r in (1, 2, 3) for k in range(counts[r])]:
+                    if bubble and (r > 1 or (k > 0 and tag not in SHOTS)):
+                        continue                  # the bubble checks: room 1, first work everywhere, all of them on the shot sizes
+                    y = p.evaluate(f"__musee.cardAt['{r}-{k}']")
                     at(p, y)
                     if bubble:
                         # Pli's greeting, as on arrival (it says it again so it is open on each painting)
                         p.evaluate("window.__pli && __pli.pli.say('Bonjour, je suis Pli, le coin corné des archives. Je parle peu ; Échap ou « Chut » me fait taire.', { id: 'test-galerie' })")
                         p.wait_for_timeout(1600)
-                    L = p.evaluate(LAYOUT_JS, k)
+                    L = p.evaluate(LAYOUT_JS, [r, k])
                     P = L['paint']
-                    name = f'[{tag}] tableau {k + 1}{" (bulle de Pli ouverte)" if bubble and L["bubble"] else ""}'
+                    name = f'[{tag}] salle {r} tableau {k + 1}{" (bulle de Pli ouverte)" if bubble and L["bubble"] else ""}'
                     if not P:
                         check(f'{name} : tableau à l’arrêt', False, str(L['shown'])); continue
                     detail = f"tableau {[round(P[x]) for x in 'ltrb']}"
@@ -149,8 +149,8 @@ def run(url, chrome, skip_shots, views=None, parts=None):
                     else:
                         check(f'{name} : vignette visible au-dessus du cartel (petite fenêtre)', (P['r'] - P['l']) >= 30, f"{round(P['r'] - P['l'])}×{round(P['b'] - P['t'])}")
                     if k == 0 and not bubble:
-                        check(f'[{tag}] titre de salle effacé en mode galerie', L['head'] < 0.05, str(L['head']))
-                    if not skip_shots and tag in SHOTS and k in (0, 3):
+                        check(f'[{tag}] salle {r} : titre de salle effacé en mode galerie', L['head'] < 0.05, str(L['head']))
+                    if not skip_shots and tag in SHOTS and r == 1 and k in (0, 3):
                         p.screenshot(path=str(OUT / f'{PRE}-{SHOTS[tag]}-tableau{k + 1}{"-pli" if bubble else ""}.png'))
             # the way in (end of the dive) and the corridor seen from the doorway
             if not skip_shots and tag in SHOTS:
@@ -218,7 +218,7 @@ def run(url, chrome, skip_shots, views=None, parts=None):
             check('[réduit] pas de travelling entre deux tableaux (deux positions seulement)', len(poses) <= 2, str(sorted(poses)))
             for k in (0, 1):
                 p.evaluate(f"__musee.magnet = false; scrollTo(0, __musee.cardAt['1-{k}'])"); p.evaluate('__musee.applyNow()'); p.wait_for_timeout(700)
-                L = p.evaluate(LAYOUT_JS, k)
+                L = p.evaluate(LAYOUT_JS, [1, k])
                 check(f'[réduit] tableau {k + 1} à l’arrêt, hors du cartel', bool(L['paint']) and inter(L['paint'], L['card']) == 0)
                 if not skip_shots:
                     p.screenshot(path=str(OUT / f'{PRE}-reduit-tableau{k + 1}.png'))

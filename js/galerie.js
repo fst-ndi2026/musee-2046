@@ -667,8 +667,8 @@ export function createGallery({ scene, mobile, reduce }) {
   let P = null, nodes = [];
   function framing(aspect) {
     P = mobile
-      ? { fov: 60, theta: 68, yaw: 60, fracH: 0.25, fracW: 0.74, aim: [-0.08, 0.45] }
-      : { fov: 48, theta: 78, yaw: 76, fracH: 0.36, fracW: 0.46, aim: [0.3, 0.04] };
+      ? { fov: 60, theta: 78, yaw: 74, fracH: 0.25, fracW: 0.74, aim: [-0.08, 0.45] }
+      : { fov: 48, theta: 83, yaw: 84, fracH: 0.36, fracW: 0.46, aim: [0.3, 0.04] };
     const tv = Math.tan(P.fov / 2 * D2R), th = tv * aspect;
     const s = Math.sin(P.theta * D2R), c = Math.cos(P.theta * D2R);
     nodes = [{ x: 0, z: ENTRY_Z, yaw: 0 }];
