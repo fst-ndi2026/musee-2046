@@ -10,7 +10,7 @@
      casse:end    { won, score, broken, durationMs }
      casse:quit   { broken, score } */
 import { bounceWalls, collideBallRect, normalizeSpeed, paddleBounce, points } from './engine.js';
-import { clearFx, destroy, keyOf } from './effets.js';
+import * as O from './objets3d.js';
 import { collapse, crack, damage, reset as resetFond, shake } from './fond.js';
 
 const root = document.documentElement;
@@ -20,7 +20,7 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const PIECES = '.room .cartels > .cartel:not(.casse-ghost)';
 // Tout le reste du site casse aussi : en-tête, frise, barre de progression, décors des salles.
 const DECOR = '.frise, .wheel, .rail, .tree';
-const ELEMENTS = ['.entry h1', '.entry-sub', '.room-head h2', '.room-head .kicker', '.room-note', '.hd-brand', '.hd-where',
+const ELEMENTS = ['.entry h1', '.entry-sub', '.entry-hint', '.room-head h2', '.room-head .kicker', '.room-note', '.hd-brand', '.hd-where',
   '#tSortie', '.prog', ...DECOR.split(', ')]
   .map((s) => `${s}:not(.casse-ghost)`).join(', ');
 const ALL = `${PIECES}, ${ELEMENTS}`;
@@ -29,7 +29,7 @@ const R = 9, PW = 140, PH = 14, BASE = 440, MAX = 720, LIVES = 3, UNDO_COST = 50
 
 let phase = 'off';
 let W = 0, H = 0, raf = 0, last = 0;
-let ctx = null, canvas = null, hud = null, msg = null, msgTimer = 0;
+let ctx = null, canvas = null, hud = null, msg = null, fin = null, msgTimer = 0;
 let balls = [], speed = BASE;
 const paddle = { x: 0, y: 0, w: PW, h: PH };
 const keys = { l: false, r: false };
@@ -39,9 +39,9 @@ let stack = [];
 const ghosts = new Map();
 let total = 0;
 let sparked = false;
-// bonus : le ralenti du trou noir et la raquette élargie de James Webb
-let slowUntil = 0, wideUntil = 0;
-const cur = () => (elapsed < slowUntil ? speed * 0.65 : speed);
+// forme actuelle de la balle (clé du dernier souvenir détruit) et son pouvoir
+let form = null, power = null, pullAt = 0;
+const waves = [];
 
 /* ---------- utilitaires ---------- */
 
@@ -112,7 +112,26 @@ function buildUi() {
   msg.className = 'casse-msg';
   msg.setAttribute('aria-live', 'polite');
 
-  document.body.append(canvas, hud, msg);
+  fin = document.createElement('section');
+  fin.className = 'casse-fin';
+  fin.hidden = true;
+  fin.setAttribute('aria-label', 'Fin de la démolition');
+  fin.innerHTML = `
+    <p class="casse-fin-k">2006 → 2046</p>
+    <h2>Vous avez effacé l\u2019avenir.</h2>
+    <p>Les 21 souvenirs, le musée et jusqu\u2019à son ciel : il ne reste rien.</p>
+    <p class="casse-fin-n"><b data-k="fscore">0</b> points · <span data-k="ftime"></span></p>
+    <p class="casse-fin-a">
+      <button type="button" data-a="home">Revenir au début du musée</button>
+      <button type="button" data-a="again">Rejouer</button>
+    </p>`;
+  fin.addEventListener('click', (e) => {
+    const a = e.target.closest('button')?.dataset.a;
+    if (a === 'home') backHome();
+    else if (a === 'again') start();
+  });
+
+  document.body.append(canvas, hud, msg, fin);
 }
 
 function say(text) {
@@ -147,10 +166,12 @@ export function start() {
   buildUi();
   repairAll(false);
   total = document.querySelectorAll(PIECES).length;
-  score = 0; lives = LIVES; combo = 0; broken = 0; elapsed = 0; speed = BASE; sparked = false; slowUntil = 0; wideUntil = 0; paddle.w = PW;
+  score = 0; lives = LIVES; combo = 0; broken = 0; elapsed = 0; speed = BASE; sparked = false; form = null; power = null; bgArmed = false; bgHits = 0; bgNext = 0; clearSince = 0; turning = false;
+  if (fin) fin.hidden = true;
   fit();
   paddle.x = (W - paddle.w) / 2;
   balls = [newBall()];
+  O.become(null);
   if (!listening) listen(true);
   (document.activeElement)?.blur?.();
   setPhase('ready');
@@ -193,7 +214,8 @@ export function quit() {
   if (phase === 'off') return;
   emit('casse:quit', { broken, score });
   repairAll(false);
-  clearFx();
+  O.dispose(); form = null; power = null;
+  if (fin) fin.hidden = true;
   resetFond();
   balls = [];
   listen(false);
@@ -211,7 +233,6 @@ function undo() {
   stack.pop();
   score -= UNDO_COST;
   restore(el);
-  damage(1 - remaining() / total);
   say(`Souvenir réparé : ${info(el).title} (−${UNDO_COST}).`);
   renderHud();
 }
@@ -288,7 +309,6 @@ function frame(t) {
 
 function update(dt) {
   elapsed += dt * 1000;
-  if (wideUntil && elapsed > wideUntil) { const c = paddle.x + paddle.w / 2; wideUntil = 0; paddle.w = PW; movePaddle(c - PW / 2); }
 
   // 1. lecture : les briques visibles en ce moment
   const bricks = [];
@@ -300,25 +320,53 @@ function update(dt) {
     bricks.push({ el, rect: { x: r.left, y: r.top, w: r.width, h: r.height } });
   }
 
+  armBackground(bricks);
+
   // 2. physique, en sous-pas pour ne pas traverser les briques fines
   const hits = new Set(), impacts = [];
   for (const b of balls) {
-    const steps = Math.max(1, Math.ceil((cur() * dt) / (R * 0.8)));
+    const steps = Math.max(1, Math.ceil((speed * dt) / (R * 0.8)));
     for (let i = 0; i < steps; i++) {
       b.x += (b.vx * dt) / steps;
       b.y += (b.vy * dt) / steps;
-      if (bounceWalls(b, W) && b.y < H - R * 2) { crack(b.x, b.y, 0.55, crackStyle()); shake(0.4); }
-      if (paddleBounce(b, paddle, cur())) combo = 0;
+      // le fond ne réagit que lorsqu'il ne reste plus rien d'autre : chaque choc en haut de l'écran le frappe
+      if (bounceWalls(b, W) && bgArmed && b.y <= b.r + 1 && elapsed > bgNext) bgHit(b.x, b.y);
+      if (paddleBounce(b, paddle, speed)) combo = 0;
       for (const br of bricks) {
-        if (!hits.has(br.el) && collideBallRect(b, br.rect)) { hits.add(br.el); impacts.push([b.x, b.y]); break; }
+        if (hits.has(br.el)) continue;
+        const vx = b.vx, vy = b.vy;
+        if (collideBallRect(b, br.rect)) {
+          hits.add(br.el); impacts.push([b.x, b.y]);
+          // la fusée, le laser, la mine : on traverse sans rebondir
+          if (power === 'pierce') { b.vx = vx; b.vy = vy; continue; }
+          break;
+        }
       }
-      normalizeSpeed(b, cur());
+      normalizeSpeed(b, speed);
     }
   }
 
   // 3. écriture
-  for (const [x, y] of impacts) crack(x, y, 0.7, crackStyle());
-  for (const el of hits) hit(el);
+  const strong = power === 'pierce' || power === 'heavy';
+  // l'onde : chaque impact casse aussi ce qui est autour
+  if (power === 'wave') {
+    for (const [x, y] of impacts) {
+      waves.push({ x, y, t: 0 });
+      bricks.filter((br) => !hits.has(br.el) && Math.hypot(br.rect.x + br.rect.w / 2 - x, br.rect.y + br.rect.h / 2 - y) < 170)
+        .slice(0, 4).forEach((br) => hits.add(br.el));
+    }
+  }
+  // la gravité : l'élément le plus proche est aspiré par la balle
+  if (power === 'gravity' && elapsed > pullAt && balls.length) {
+    pullAt = elapsed + 300;
+    let best = null, bd = 200;
+    for (const b of balls) for (const br of bricks) {
+      const d = Math.hypot(br.rect.x + br.rect.w / 2 - b.x, br.rect.y + br.rect.h / 2 - b.y) - Math.min(br.rect.w, br.rect.h) / 2;
+      if (d < bd && !hits.has(br.el)) { bd = d; best = { el: br.el, b }; }
+    }
+    if (best) { sucker = best.b; breakEl(best.el); sucker = null; }
+  }
+  for (const el of hits) hit(el, strong || power === 'wave');
   if (phase !== 'playing') return;
 
   balls = balls.filter((b) => b.y - b.r <= H);
@@ -326,7 +374,9 @@ function update(dt) {
   renderHud();
 }
 
-function hit(el) {
+function hit(el, force = false) {
+  if (el.classList.contains('casse-broken')) return;
+  if (force) { breakEl(el); return; }
   const left = (hp.get(el) ?? maxHp(el)) - 1;
   hp.set(el, left);
   if (left > 0) {
@@ -340,7 +390,7 @@ function breakEl(el) {
   const piece = isPiece(el);
   const r = el.getBoundingClientRect();
   const g = ghost(el, piece);
-  ghosts.set(el, (piece && !reduce && destroy(g, el)) || fall(g));
+  ghosts.set(el, sucker && !reduce ? suck(g, sucker) : fall(g));
   el.classList.remove('casse-hit1', 'casse-hit2');
   el.classList.add('casse-broken');
   stack.push(el);
@@ -348,15 +398,46 @@ function breakEl(el) {
   score += points(combo);
   speed = Math.min(MAX, speed + 6);
 
-  crack(r.left + r.width / 2, r.top + r.height / 2, piece ? 1.5 : 0.9, crackStyle());
-  if (piece) bonus(keyOf(el));
-  shake(piece ? 1.4 : 0.7);
-  damage(1 - remaining() / total);
-
   const i = info(el);
   emit('casse:break', { kind: piece ? 'piece' : 'element', ...i, score, combo, remaining: remaining() });
-  if (piece) say(`${i.year} · « ${i.title} » : souvenir détruit.`);
-  if (piece && remaining() === 0) end(true);
+  if (piece) { say(`${i.year} · « ${i.title} » : souvenir détruit.`); transform(keyOf(el)); }
+}
+
+/* ---------- page par page : quand tout ce qui est à l'écran est cassé, on passe seul à la page suivante.
+   Sur la dernière page (la sortie), le fond devient la dernière brique : trois coups le brisent, et c'est la fin ---------- */
+const BG_HITS = 3, LAST_ROOM = 6;
+let bgArmed = false, bgHits = 0, bgNext = 0, clearSince = 0, turning = false;
+
+function armBackground(bricks) {
+  if (bgArmed || turning) return;
+  if (bricks.length) { clearSince = 0; return; }
+  // on attend un court instant : pendant une transition du musée, l'écran peut sembler vide
+  if (!clearSince) { clearSince = elapsed || 1; return; }
+  if (elapsed - clearSince < 700) return;
+  if (room() < LAST_ROOM) { nextPage(); return; }
+  bgArmed = true;
+  say(`Dernière page : frappez le haut de l'écran ${BG_HITS} fois pour briser le fond du musée.`);
+}
+
+/** La page est vide : le musée avance tout seul, la balle garde sa forme et continue. */
+function nextPage() {
+  turning = true;
+  say('Page nettoyée : page suivante.');
+  // on demande au musée lui-même d'avancer, comme avec la touche ↓
+  dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+  setTimeout(() => { clearSince = 0; turning = false; }, 900);
+}
+
+function bgHit(x, y) {
+  bgHits += 1; bgNext = elapsed + 500;
+  score += 50 * bgHits;
+  const st = crackStyle();
+  crack(x, y, 1.6, st);
+  for (let k = 0; k < bgHits * 2; k++) setTimeout(() => crack(x + (Math.random() - 0.5) * 500, y + Math.random() * H * 0.7, 1.3, st), 110 * k);
+  shake(1 + bgHits);
+  damage(bgHits / BG_HITS);
+  if (bgHits < BG_HITS) say(`Le fond se fissure : encore ${BG_HITS - bgHits} coup${BG_HITS - bgHits > 1 ? 's' : ''}.`);
+  else end(true);
 }
 
 /** Copie de l'élément, posée exactement au même endroit, que l'on anime à sa place. */
@@ -395,44 +476,75 @@ function fall(g) {
   return g;
 }
 
-/** Trois souvenirs donnent un pouvoir de leur époque. */
-function bonus(key) {
-  if (phase !== 'playing') return;
-  if (key === 's2-falcon9' && balls.length) {
-    // la fusée : deux balles de plus, comme des étages qui se séparent
+/** Clé d'un souvenir : le nom de son illustration (s1-pluton, f-vide…). */
+function keyOf(card) {
+  const src = card.querySelector('.c-fig img')?.getAttribute('src') || '';
+  return src.split('/').pop().replace(/\.\w+$/, '') || (card.dataset.medium === 'notif' ? 'f-nuit' : '');
+}
+
+/** La balle prend la forme du souvenir qu'elle vient de détruire, avec son pouvoir. */
+function transform(k) {
+  if (phase !== 'playing' || reduce) return;
+  if (!O.become(k)) { form = null; power = null; return; }
+  form = k; power = O.POWER[k];
+  const r = power === 'heavy' ? 22 : R + 4;
+  for (const b of balls) b.r = r;
+  if (power === 'split' && balls.length < 6) {
     const b = balls[0];
-    for (const da of [-0.5, 0.5]) {
+    for (const da of [-0.55, 0.55]) {
       const a = Math.atan2(b.vy, b.vx) + da;
-      balls.push({ x: b.x, y: b.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: R });
+      balls.push({ x: b.x, y: b.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r });
     }
-    say('Bonus fusée : trois balles en vol !');
-  } else if (key === 's3-webb') {
-    wideUntil = elapsed + 12000;
-    const c = paddle.x + paddle.w / 2;
-    paddle.w = PW * 1.6; movePaddle(c - paddle.w / 2);
-    say('Bonus James Webb : raquette élargie (12 s).');
-  } else if (key === 's2-m87') {
-    slowUntil = elapsed + 10000;
-    say('Bonus trou noir : le temps ralentit (10 s).');
   }
+  const what = { pierce: 'traverse tout', gravity: 'avale ce qui l\u2019entoure', heavy: 'casse tout au premier choc', split: 'se divise en trois', wave: 'envoie des ondes de choc' }[power];
+  say(`La balle devient ${O.NAME[k]} : elle ${what}.`);
+}
+
+/** Aspiré : la copie file vers la balle en tournant et rétrécit. */
+let sucker = null;
+function suck(g, b) {
+  const r = g.getBoundingClientRect();
+  const dx = b.x - (r.left + r.width / 2), dy = b.y - (r.top + r.height / 2);
+  const a = g.animate([
+    { translate: '0 0', scale: 1, rotate: '0deg', opacity: 1 },
+    { translate: `${dx}px ${dy}px`, scale: 0.02, rotate: '540deg', opacity: 0.2 },
+  ], { duration: 650, easing: 'cubic-bezier(.6,0,.9,.5)', fill: 'forwards' });
+  a.onfinish = () => g.remove();
+  return g;
 }
 
 function loseLife() {
   lives -= 1; combo = 0;
   if (lives <= 0) { end(false); return; }
   balls = [newBall()];
+  O.become(null); form = null; power = null;
   setPhase('ready');
   say(`Balle perdue. Vies restantes : ${lives}.`);
 }
 
 function end(won) {
   balls = [];
+  O.become(null); form = null; power = null;
   setPhase('over');
-  if (won) collapse();
   emit('casse:end', { won, score, broken, durationMs: Math.round(elapsed) });
-  say(won
-    ? `Les 21 souvenirs sont détruits : ${score} points. (La vraie fin arrive bientôt.)`
-    : `Partie terminée : ${broken} éléments cassés, ${score} points. « Rejouer » ou « Quitter ».`);
+  if (!won) { say(`Partie terminée : ${broken} éléments cassés, ${score} points. « Rejouer » ou « Quitter ».`); return; }
+  collapse();
+  // une fois tout le site à terre : le bilan, et le chemin du retour
+  setTimeout(() => { if (phase === 'over') showEnd(); }, reduce ? 300 : 2600);
+}
+
+function showEnd() {
+  const s = Math.round(elapsed / 1000);
+  fin.querySelector('[data-k="fscore"]').textContent = score;
+  fin.querySelector('[data-k="ftime"]').textContent = `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`;
+  fin.hidden = false;
+  fin.querySelector('[data-a="home"]').focus();
+}
+
+/** Retour au début du musée : tout est réparé, le mode démolition se ferme. */
+function backHome() {
+  quit();
+  scrollTo({ top: 0, behavior: 'instant' });
 }
 
 /* ---------- géométrie et dessin ---------- */
@@ -592,6 +704,14 @@ function draw() {
       ctx.beginPath(); ctx.arc(x, y, b.r * (0.25 + 0.5 * (i / tr.length)), 0, 7); ctx.fill();
     });
     ctx.restore();
-    drawBall(b, r, c);
+    if (!form) drawBall(b, r, c);
   }
+  // ondes de choc
+  for (const w of waves) {
+    w.t += 1 / 60;
+    ctx.save(); ctx.globalAlpha = Math.max(0, 1 - w.t * 2); ctx.strokeStyle = c.acc; ctx.lineWidth = 2; ctx.shadowColor = c.acc; ctx.shadowBlur = 16;
+    ctx.beginPath(); ctx.arc(w.x, w.y, 20 + w.t * 340, 0, 7); ctx.stroke(); ctx.restore();
+  }
+  while (waves.length && waves[0].t > 0.5) waves.shift();
+  if (form) O.render(balls, performance.now() / 1000);
 }
