@@ -105,6 +105,232 @@ ACTIVE_JS = r'''
 '''
 
 
+# ---------------- veille de Pili (« deux yeux au bord bas ») ----------------
+# Lancée seulement avec --only veille : le musée seul (tools/serve.py) n'a pas Pli ; le musée avec Pli est servi par pli/serve.py (port 8766).
+VEILLE_INIT = r'''
+(store) => {
+  if (!sessionStorage.getItem('__veille')) { localStorage.setItem('pli-musee', JSON.stringify(store)); sessionStorage.setItem('__veille', '1'); }
+  window.__nap = []; window.__phase = []; window.__blinkOn = [];
+  // les déclencheurs (phase data-nap, classe pli-blink), relevés avec les animations qu'ils créent : indépendant de la cadence d'images
+  // (avec le WebGL logiciel, une image peut durer une seconde, et un saut de 0,5 s peut ne jamais être peint)
+  const anims = (el) => el.getAnimations().filter((a) => a.animationName).map((a) => { const t = a.effect.getTiming(); return [a.animationName, t.duration, t.delay, t.iterations]; });
+  const hook = setInterval(() => {
+    const root = document.querySelector('.pli-root'), eyes = root && root.querySelector('.pli-sleep-eyes');
+    if (!eyes) return;
+    clearInterval(hook);
+    new MutationObserver(() => { const ph = root.getAttribute('data-nap'); if (!ph) return;
+      window.__phase.push({ ph, t: performance.now(), eyes: [...root.querySelectorAll('.pli-sleep-eye')].map(anims) }); }).observe(root, { attributes: true, attributeFilter: ['data-nap'] });
+    new MutationObserver(() => { if (eyes.classList.contains('pli-blink')) window.__blinkOn.push({ t: performance.now(), pupil: anims(eyes.querySelector('i')) }); }).observe(eyes, { attributes: true, attributeFilter: ['class'] });
+  }, 20);
+  addEventListener('animationstart', (e) => {
+    if (!/^pli-(hop|nap|blink)/.test(e.animationName)) return;
+    window.__nap.push({ n: e.animationName, t: performance.now(), eye: [...document.querySelectorAll('.pli-sleep-eye')].indexOf(e.target), pupil: e.target.tagName === 'I' });
+  }, true);
+}
+'''
+VEILLE_GEO = r'''
+() => {
+  const eyes = [...document.querySelectorAll('.pli-sleep-eye')], box = document.querySelector('.pli-sleep-eyes'), la = document.querySelector('.pli-launcher'), l = la.getBoundingClientRect();
+  const r = eyes.map((e) => e.getBoundingClientRect());
+  return { n: eyes.length, shown: getComputedStyle(box).display !== 'none', svg: getComputedStyle(document.querySelector('.pli-launcher .pli-svg')).opacity,
+    state: document.querySelector('.pli-root').dataset.state, bottom: r.map((x) => +x.bottom.toFixed(1)), vis: r.map((x) => +((innerHeight - x.top) / x.height).toFixed(2)),
+    left: Math.round(Math.min(...r.map((x) => x.left))), right: Math.round(Math.max(...r.map((x) => x.right))), H: innerHeight, W: innerWidth,
+    hit: [Math.round(l.width), Math.round(l.height)], label: la.getAttribute('aria-label') || '', title: la.title || '', info: pliMusee.sleepInfo() };
+}
+'''
+VEILLE_LOOPS = r'''
+async () => {
+  const W = (ms) => new Promise((r) => setTimeout(r, ms)), bad = [], root = document.querySelector('.pli-root');
+  const scan = (tag) => {
+    document.querySelectorAll('.pli-root, .pli-root *').forEach((el) => { if (getComputedStyle(el).animationIterationCount.split(',').some((x) => x.trim() === 'infinite')) bad.push(tag + ':' + (el.getAttribute('class') || el.tagName)); });
+    document.getAnimations().forEach((a) => { const t = a.effect && a.effect.target; if (t && t.closest && t.closest('.pli-root') && a.effect.getTiming().iterations === Infinity) bad.push(tag + ':waapi'); });
+  };
+  const was = root.getAttribute('data-nap');
+  for (const ph of ['in', 'rest', 'hop', 'out']) { root.setAttribute('data-nap', ph); await W(60); scan(ph); }
+  root.setAttribute('data-nap', was || 'rest');
+  return bad;
+}
+'''
+VEILLE_OVERLAP = r'''
+() => {
+  const inter = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+  const eyes = [...document.querySelectorAll('.pli-sleep-eye')].map((e) => e.getBoundingClientRect());
+  const box = { left: Math.min(...eyes.map((e) => e.left)), right: Math.max(...eyes.map((e) => e.right)), top: Math.min(...eyes.map((e) => e.top)), bottom: Math.max(...eyes.map((e) => e.bottom)) };
+  const prog = document.querySelector('.prog');
+  // tout cartel visible (opacité > 0,05), pas seulement l'actif
+  const cards = [...document.querySelectorAll('.cartels > .cartel')].filter((c) => { let op = 1; for (let e = c; e && e !== document.body; e = e.parentElement) op *= +getComputedStyle(e).opacity; return op > 0.05 && c.getBoundingClientRect().width > 0; });
+  // texte réellement dessiné sous les yeux (Pli exclu, texte presque transparent exclu)
+  let ink = 0; const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let t; (t = tw.nextNode());) {
+    const el = t.parentElement; if (!t.nodeValue.trim() || !el || el.closest('.pli-root, script, style')) continue;
+    const er = el.getBoundingClientRect(); if (er.width < 2 || er.height < 2) continue;   // texte réservé aux lecteurs d'écran (sr-only)
+    if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+    let op = 1; for (let e = el; e && e !== document.body; e = e.parentElement) op *= +getComputedStyle(e).opacity; if (op < 0.3) continue;
+    const rg = document.createRange(); rg.selectNodeContents(t); for (const r of rg.getClientRects()) ink += inter(box, r);
+  }
+  return { prog: prog ? Math.round(inter(box, prog.getBoundingClientRect())) : 0, cartel: Math.round(cards.reduce((s, c) => s + inter(box, c.getBoundingClientRect()), 0)),
+    ink: Math.round(ink), shown: getComputedStyle(document.querySelector('.pli-sleep-eyes')).display !== 'none', state: document.querySelector('.pli-root').dataset.state };
+}
+'''
+
+
+def veille(browser, url, check, errors, out_dir, settle):
+    base = url.split('?')[0]
+
+    def open_(name, query='', store=None, **ctx):
+        c = browser.new_context(**(ctx or DESKTOP))
+        c.add_init_script(f'({VEILLE_INIT})({__import__("json").dumps(store or {"introduced": True})})')
+        p = c.new_page()
+        p.on('console', lambda m: m.type == 'error' and errors.append(f'[{name}] console : {m.text}'))
+        p.on('pageerror', lambda e: errors.append(f'[{name}] pageerror : {e}'))
+        p.goto(base + '?pli_test=veille' + query)
+        p.wait_for_function('window.__musee && __musee.total > 0', timeout=30000)
+        ok = p.evaluate('!!(window.pliMusee && pliMusee.sleepInfo)')
+        if not ok:
+            check(f'{name} : Pli est chargé', False, 'Pli absent : lancer python pli/serve.py et passer --url http://127.0.0.1:8766/')
+            c.close()
+            return None, None
+        p.wait_for_timeout(800)
+        return c, p
+
+    def asleep(p, settle=1900):
+        p.evaluate("pliMusee.mute('session')")
+        p.wait_for_function('pliMusee.sleepInfo().napping', timeout=8000)
+        p.wait_for_timeout(settle)
+
+    # veille_yeux (1, 2), veille_saut_entree (4), veille_pas_de_boucle (3), veille_silence (8)
+    c, p = open_('veille-yeux', viewport={'width': 1440, 'height': 900})
+    if p:
+        asleep(p)
+        g = p.evaluate(VEILLE_GEO)
+        check('veille_yeux : « Chut » → data-state="sleep", deux yeux visibles, dessin du pli masqué',
+              g['state'] == 'sleep' and g['n'] == 2 and g['shown'] and g['svg'] == '0' and g['info']['napping'], str(g))
+        check('veille_yeux : collés au bord bas (bas > innerHeight), 60 à 80 % visibles, coin bas-droite en français',
+              all(b > g['H'] for b in g['bottom']) and all(0.6 <= v <= 0.8 for v in g['vis']) and g['right'] > g['W'] - 30 and g['left'] > g['W'] - 80, str(g))
+        e = p.evaluate('''() => { const ins = __phase.filter((x) => x.ph === 'in');
+          return { entrees: ins.length, eyes: ins.length ? ins[0].eyes : null, painted: __nap.filter((a) => a.n === 'pli-hop').map((a) => a.eye), suite: __phase.map((x) => x.ph) }; }''')
+        hop = lambda a: [x for x in a if x[0] == 'pli-hop']
+        check('veille_saut_entree : à l’endormissement, exactement un pli-hop par œil (900 ms, 1 itération), le second œil 80 ms après le premier',
+              e['entrees'] == 1 and len(e['eyes']) == 2 and all(len(hop(a)) == 1 and hop(a)[0][1] == 900 and hop(a)[0][3] == 1 for a in e['eyes'])
+              and hop(e['eyes'][1])[0][2] - hop(e['eyes'][0])[0][2] == 80 and len(e['painted']) <= 2, str(e))
+        loops = p.evaluate(VEILLE_LOOPS)
+        check('veille_pas_de_boucle : aucune animation infinie (entrée, repos, saut, réveil)', not loops, str(loops))
+        s = p.evaluate('''async () => {
+          const W = (ms) => new Promise((r) => setTimeout(r, ms));
+          const f = document.querySelector('.kbd button'); f.focus({ preventScroll: true });
+          const muts = []; const mo = new MutationObserver((m) => muts.push(...m.map((x) => (x.target.id || x.target.className || x.target.nodeName))));
+          document.querySelectorAll('[aria-live]').forEach((el) => mo.observe(el, { childList: true, characterData: true, subtree: true }));
+          pliMusee.addRules([{ id: 'veille-test', on: 'test:veille', level: 'blocker', text: 'Erreur de test' }]);
+          pliMusee.emit('test:veille', {});
+          await W(3000);
+          mo.disconnect();
+          return { muts, bubble: !document.querySelector('.pli-bubble').hidden, focus: document.activeElement === f, state: document.querySelector('.pli-root').dataset.state, hops: pliMusee.sleepInfo().hops };
+        }''')
+        check('veille_silence : aucune bulle, aucune écriture aria-live, focus inchangé (même avec une erreur, pendant les petits sauts)',
+              not s['muts'] and not s['bubble'] and s['focus'] and s['state'] == 'sleep', str(s))
+        c.close()
+
+    # veille_sauts_budget (5)
+    c, p = open_('veille-sauts')
+    if p:
+        asleep(p, 300)
+        b = p.evaluate('''async () => {
+          const W = (ms) => new Promise((r) => setTimeout(r, ms));
+          const t0 = performance.now();
+          while (performance.now() - t0 < 4500) { dispatchEvent(new Event('scroll')); await W(150); }   // le visiteur défile pendant 4,5 s
+          const tStop = performance.now();
+          for (let i = 0; i < 150 && pliMusee.sleepInfo().hops < 4; i++) await W(100);
+          await W(2500);   // budget épuisé : plus aucun saut
+          const small = __phase.filter((x) => x.ph === 'hop');
+          const okCss = small.every((x) => x.eyes.every((a) => a.some((n) => n[0] === 'pli-hop-small' && n[1] === 500 && n[3] === 1)));
+          const bl = __blinkOn, okBlink = bl.every((x) => x.pupil.some((n) => n[0] === 'pli-blink' && n[3] === 1));
+          return { hops: pliMusee.sleepInfo().hops, small: small.length, early: small.filter((x) => x.t < tStop + 2950).length, okCss,
+            firstAfter: small.length ? Math.round(small[0].t - tStop) : null, stored: JSON.parse(sessionStorage.getItem('pli-musee') || '{}').napHops, timers: pliMusee.sleepInfo().timers,
+            blinks: bl.length, okBlink };
+        }''')
+        check('veille_sauts_budget : 4 petits sauts au plus par session (compteur en sessionStorage), aucun pendant le défilement ni dans les 3 s après',
+              b['hops'] == 4 and b['small'] == 4 and b['early'] == 0 and b['stored'] == 4 and b['okCss'], str(b))
+        check('veille_sauts_budget : budget épuisé → plus de minuterie de saut (seul le clignement reste)', b['timers'] == 1, str(b))
+        check('veille : les pupilles clignent de temps en temps (pli-blink, 1 fois ; intervalle accéléré)', b['blinks'] >= 4 and b['okBlink'], str(b))
+        # rechargement dans la même session : le budget est gardé, Pli dort sans sauter
+        p.reload(); p.wait_for_function('window.pliMusee && pliMusee.sleepInfo().napping', timeout=30000); p.wait_for_timeout(2500)
+        r = p.evaluate("({ info: pliMusee.sleepInfo(), hops: __phase.filter((x) => x.ph === 'in' || x.ph === 'hop').length })")
+        check('veille : après rechargement en veille, les yeux sont là sans saut, budget de session gardé', r['info']['napping'] and r['hops'] == 0 and r['info']['hops'] == 4, str(r))
+        c.close()
+
+    # veille_reveil (7, 10)
+    c, p = open_('veille-reveil')
+    if p:
+        asleep(p)
+        g = p.evaluate(VEILLE_GEO)
+        check('veille_reveil : zone cliquable ≥ 44 × 44 px, aria-label « …, en veille », infobulle « en veille. Cliquez pour me réveiller »',
+              g['hit'][0] >= 44 and g['hit'][1] >= 44 and 'en veille' in g['label'] and 'Cliquez pour me réveiller' in g['title'], str(g))
+        p.click('.pli-launcher'); p.wait_for_timeout(60)
+        w = p.evaluate("({ state: document.querySelector('.pli-root').dataset.state, phase: pliMusee.sleepInfo().phase })")
+        p.wait_for_timeout(1100)
+        g = p.evaluate(VEILLE_GEO)
+        check('veille_reveil : clic → idle, les yeux sautent puis disparaissent, le pli revient, plus aucune minuterie de veille',
+              w['state'] != 'sleep' and w['phase'] == 'out' and not g['shown'] and g['svg'] == '1' and not g['info']['napping'] and g['info']['timers'] == 0, str({'w': w, 'g': g}))
+        p.keyboard.press('Escape'); p.wait_for_timeout(300)
+        d = p.evaluate('''async () => { pliMusee.mute('session'); for (let i = 0; i < 80 && !pliMusee.sleepInfo().napping; i++) await new Promise((r) => setTimeout(r, 50));
+          await new Promise((r) => setTimeout(r, 400)); const before = pliMusee.sleepInfo(); pliMusee.destroy(); return { before, after: pliMusee.sleepInfo().timers }; }''')
+        check('veille_reveil : destroy() pendant la veille → aucune minuterie de veille restante', d['before']['napping'] and d['before']['timers'] > 0 and d['after'] == 0, str(d))
+        c.close()
+
+    # veille_rtl (2)
+    for q, name, lab in (('&pli_lang=ar', 'arabe (RTL)', 'في وضع السكون'), ('&pli_pos=start', 'position « start »', 'en veille')):
+        c, p = open_('veille-rtl', q)
+        if not p:
+            continue
+        asleep(p)
+        g = p.evaluate(VEILLE_GEO)
+        check(f'veille_rtl : {name} → deux yeux au coin bas-gauche, collés au bord, aria-label « {lab} »',
+              g['n'] == 2 and g['shown'] and g['left'] < 30 and g['right'] < 80 and all(b > g['H'] for b in g['bottom']) and lab in g['label'], str(g))
+        c.close()
+
+    # veille_reduit (6) : prefers-reduced-motion, puis réglage « Animations : désactivées » de Pili
+    for name, ctx, store in (('prefers-reduced-motion', dict(DESKTOP, reduced_motion='reduce'), None), ('réglage Animations désactivé', DESKTOP, {'introduced': True, 'motion': False})):
+        c, p = open_('veille-reduit', store=store, **ctx)
+        if not p:
+            continue
+        asleep(p, 2500)
+        before = p.evaluate("getComputedStyle(document.querySelector('.pli-sleep-eyes')).transform")
+        p.hover('.pli-launcher'); p.wait_for_timeout(300)
+        r = p.evaluate('''() => ({ hops: __nap.filter((a) => /^pli-hop/.test(a.n)).length + __phase.filter((x) => x.ph === 'in' || x.ph === 'hop').length,
+          blinks: __nap.filter((a) => a.n === 'pli-blink').length + __blinkOn.length,
+          css: document.getAnimations().filter((a) => a.animationName && /^pli-(hop|nap)/.test(a.animationName)).length,
+          tf: getComputedStyle(document.querySelector('.pli-sleep-eyes')).transform, shown: getComputedStyle(document.querySelector('.pli-sleep-eyes')).display !== 'none',
+          motion: document.querySelector('.pli-root').classList.contains('pli-motion') })''')
+        check(f'veille_reduit ({name}) : yeux affichés en fondu, 0 saut, 0 clignement, survol sans mouvement',
+              r['shown'] and not r['motion'] and r['hops'] == 0 and r['blinks'] == 0 and r['css'] == 0 and r['tf'] == before, str({'avant': before, **r}))
+        c.close()
+
+    # veille_chevauchement (9) : 23 paliers, bureau 1440 × 900 et mobile 390 × 844, captures veille-desktop.png et veille-mobile.png
+    for name, ctx, shot in (('bureau 1440 × 900', dict(viewport={'width': 1440, 'height': 900}), 'veille-desktop.png'),
+                            ('mobile 390 × 844', dict(viewport={'width': 390, 'height': 844}, device_scale_factor=2, is_mobile=True, has_touch=True), 'veille-mobile.png')):
+        c, p = open_('veille-chevauchement', **ctx)
+        if not p:
+            continue
+        asleep(p, 300)
+        n = p.evaluate('__musee.stops.length')
+        bad, ink, sliding = [], [], []
+        for k in range(n):
+            p.evaluate(f'scrollTo(0, __musee.stops[{k}]); __musee.applyNow && __musee.applyNow()')
+            p.wait_for_timeout(200)
+            settle(p)
+            p.wait_for_timeout(1200)   # les fondus du musée finissent (une image peut durer ~1 s avec le WebGL logiciel)
+            o = p.evaluate(VEILLE_OVERLAP)
+            if o['prog'] or o['cartel'] or not o['shown'] or o['state'] != 'sleep':
+                bad.append(f'{k}:{o}')
+            ink.append(o['ink'])
+            if k == 2:
+                path = out_dir / shot
+                p.screenshot(path=str(path))
+        check(f'veille_chevauchement ({name}) : à chacun des {n} paliers, les yeux ne touchent ni .prog ni un cartel visible (capture {shot})', n == 23 and not bad, '; '.join(bad))
+        check(f'veille ({name}) : les yeux ne cachent aucun texte du musée', all(a == 0 for a in ink), 'px² par palier : ' + ','.join(map(str, ink)))
+        c.close()
+
+
 def run(url, chrome, skip_shots, only=None):
     want = lambda k: not only or k in only
     OUT.mkdir(parents=True, exist_ok=True)
@@ -361,6 +587,10 @@ def run(url, chrome, skip_shots, only=None):
             sizes = {f.name: f.stat().st_size for f in (ROOT / 'assets' / 'images').glob('*.webp')}
             check('photos WebP ≤ 200 Ko', max(sizes.values()) <= 200 * 1024, f'max {max(sizes.values()) // 1024} Ko')
             c.close()
+
+        # ---------------- veille de Pili : deux yeux ronds au bord bas (--only veille ; Pli doit être chargé : python pli/serve.py, --url http://127.0.0.1:8766/) ----------------
+        if only and 'veille' in only:
+            veille(browser, url, check, errors, OUT, settle)
         browser.close()
 
         # ---------------- without WebGL ----------------
@@ -389,6 +619,6 @@ if __name__ == '__main__':
     ap.add_argument('--url', default='http://127.0.0.1:8765/')
     ap.add_argument('--chrome', default=os.environ.get('CHROME_PATH'))
     ap.add_argument('--skip-shots', action='store_true')
-    ap.add_argument('--only', help='molette,vitesse,contraste,clavier')
+    ap.add_argument('--only', help='molette,vitesse,contraste,clavier ; veille (Pli chargé : --url http://127.0.0.1:8766/)')
     a = ap.parse_args()
     run(a.url, a.chrome, a.skip_shots, a.only.split(',') if a.only else None)
